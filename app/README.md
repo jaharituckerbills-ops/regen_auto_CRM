@@ -30,8 +30,12 @@ Then open http://localhost:8000.
 
 ## What works
 
-- Today tab matches the Figma frame at 390px wide; the column is capped at 560px on tablet
-  and desktop.
+- Today tab matches the Figma frame exactly at 390px wide (iPhone 13/14).
+- Fluid on every screen: type, spacing, icons and buttons scale smoothly from the Figma
+  sizes at 390px to desktop sizes at 1024px (e.g. headline 40px -> 64px, buttons 48px -> 64px),
+  using `clamp()` tokens in `styles/tokens.css`.
+- Backgrounds (hero photo, top bar, lime stat bar, tab bar) run edge to edge; content
+  (logo/profile, stats, cards, buttons) stays in a centered 700px column.
 - Greeting (morning/afternoon/evening), date and job count are computed live.
 - The address opens Google Maps directions; job rows, Open Job, the materials alert and the
   to-do cards link to their tabs.
@@ -42,8 +46,8 @@ Then open http://localhost:8000.
 
 ## Notes
 
-- The hero photo is the Figma export re-encoded to 1440px WebP (95 KB) with a JPEG fallback
-  (150 KB), instead of the original 5.3 MB PNG.
+- The hero photo is the Figma export re-encoded as WebP at 1440px (95 KB) and 2560px
+  (183 KB, for large screens) with a JPEG fallback, instead of the original 5.3 MB PNG.
 - In the Figma frame, the Money and Settings nav icons have no 40px icon box, so their labels
   sit about 8px higher than the others. Here every tab uses the same box so the active
   highlight works on all of them.

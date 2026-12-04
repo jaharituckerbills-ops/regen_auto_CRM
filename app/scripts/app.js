@@ -76,7 +76,7 @@ function renderToday(data, now) {
   return `
     <section class="today-hero" data-part="today-hero">
       <picture class="today-hero__photo" aria-hidden="true">
-        <source srcset="assets/images/top-fold.webp" type="image/webp">
+        <source srcset="assets/images/top-fold.webp 1440w, assets/images/top-fold-2560.webp 2560w" sizes="100vw" type="image/webp">
         <img src="assets/images/top-fold.jpg" alt="" fetchpriority="high">
       </picture>
       ${topBar(data)}
