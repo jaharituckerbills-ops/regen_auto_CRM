@@ -1,0 +1,64 @@
+/*
+ * Regen Light: design tokens (CRM workspace, dark "Sovereign" theme).
+ * Source: Figma "Sovereign Detail", frame "iPhone 13 & 14 - 2" (node 3113:103).
+ *
+ * Naming follows docs/brain/11-branding-theming-responsive.md: public custom
+ * properties use the `--pl-*` prefix so the tenant theme engine can override
+ * them later without touching component CSS.
+ */
+:root {
+  /* Brand ramp (layer 1) */
+  --pl-palette-ink: #010902;
+  --pl-palette-forest: #0e241a;
+  --pl-palette-lime: #d0fe38;
+  --pl-palette-cream: #f8f7ef;
+  --pl-palette-sage: #b5cab7;
+  --pl-palette-red: #ce3639;
+  --pl-palette-amber: #e28923;
+
+  /* Semantic tokens (layer 3) */
+  --pl-color-bg-page: var(--pl-palette-ink);
+  --pl-color-bg-surface: var(--pl-palette-forest);
+  --pl-color-bg-surface-muted: rgba(14, 36, 26, 0.52);
+  --pl-color-text-primary: var(--pl-palette-cream);
+  --pl-color-text-secondary: var(--pl-palette-sage);
+  --pl-color-text-tertiary: rgba(181, 202, 183, 0.52);
+  --pl-color-text-on-accent: var(--pl-palette-ink);
+  --pl-color-accent: var(--pl-palette-lime);
+  --pl-color-accent-20: rgba(208, 254, 56, 0.2);
+  --pl-color-accent-60: rgba(208, 254, 56, 0.6);
+  --pl-color-accent-80: rgba(208, 254, 56, 0.8);
+  --pl-color-border-accent: rgba(208, 254, 56, 0.52);
+  --pl-color-border-accent-subtle: rgba(208, 254, 56, 0.24);
+  --pl-color-border-neutral: rgba(181, 202, 183, 0.24);
+  --pl-color-action-secondary-bg: var(--pl-palette-sage);
+  --pl-color-danger: var(--pl-palette-red);
+  --pl-color-danger-text: var(--pl-palette-cream);
+  --pl-color-warning-bg: rgba(226, 137, 35, 0.12);
+  --pl-color-warning-border: rgba(226, 137, 35, 0.52);
+  --pl-color-nav-bg: var(--pl-palette-forest);
+  --pl-color-focus-ring: var(--pl-palette-lime);
+
+  /* Typography */
+  --pl-font-display: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
+  --pl-font-body: 'Clash Display', 'Helvetica Neue', Arial, sans-serif;
+  --pl-font-label: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+
+  /* Spacing (px values from the frame) */
+  --pl-space-2: 2px;
+  --pl-space-4: 4px;
+  --pl-space-8: 8px;
+  --pl-space-10: 10px;
+  --pl-space-12: 12px;
+  --pl-space-16: 16px;
+  --pl-space-24: 24px;
+  --pl-space-32: 32px;
+  --pl-space-40: 40px;
+
+  /* Shape: the design is square-cornered throughout */
+  --pl-radius: 0;
+
+  /* Layout */
+  --pl-app-max-width: 560px;
+  --pl-tabbar-height: 106px;
+}
