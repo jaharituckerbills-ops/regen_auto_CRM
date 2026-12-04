@@ -31,11 +31,20 @@ Then open http://localhost:8000.
 ## What works
 
 - Today tab matches the Figma frame exactly at 390px wide (iPhone 13/14).
-- Fluid on every screen: type, spacing, icons and buttons scale smoothly from the Figma
-  sizes at 390px to desktop sizes at 1024px (e.g. headline 40px -> 64px, buttons 48px -> 64px),
-  using `clamp()` tokens in `styles/tokens.css`.
+- Fluid on every screen: type, spacing, icons and buttons scale in a straight line from the
+  Figma sizes at 390px to large-screen sizes at 1200px (headline 40 -> 64px, small text
+  12 -> 17px, buttons 48 -> 64px), using `clamp()` tokens in `styles/tokens.css`. Below 390px
+  they keep shrinking to a 280px pane without dropping under a legible minimum.
+- Components also cap text to their own width (container query units), so squeezed cards
+  shrink their text instead of colliding: stat values scale down while their labels wrap;
+  later-today times, names and prices shrink with the row.
+- Truncation: the next-up vehicle line, later-today vehicle lines and service tags stay on
+  one line with "…"; the materials list stops at two lines.
 - Backgrounds (hero photo, top bar, lime stat bar, tab bar) run edge to edge; content
   (logo/profile, stats, cards, buttons) stays in a centered 700px column.
+- Bottom nav: compact (Figma sizes, not scaled up). From 640px wide it becomes one slim row
+  with icons beside labels. When the screen is too narrow for all five tabs it scrolls
+  sideways by finger, trackpad or mouse drag, with a fade showing more tabs off-screen.
 - Greeting (morning/afternoon/evening), date and job count are computed live.
 - The address opens Google Maps directions; job rows, Open Job, the materials alert and the
   to-do cards link to their tabs.
@@ -48,8 +57,5 @@ Then open http://localhost:8000.
 
 - The hero photo is the Figma export re-encoded as WebP at 1440px (95 KB) and 2560px
   (183 KB, for large screens) with a JPEG fallback, instead of the original 5.3 MB PNG.
-- In the Figma frame, the Money and Settings nav icons have no 40px icon box, so their labels
-  sit about 8px higher than the others. Here every tab uses the same box so the active
-  highlight works on all of them.
 - Font licenses: Anton and Barlow Condensed are under the SIL Open Font License; Clash Display
   is under the Fontshare (ITF) Free Font License.

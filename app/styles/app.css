@@ -83,6 +83,14 @@ img {
   color: var(--pl-color-accent);
 }
 
+/* One line, ending in "…" when it doesn't fit. */
+.truncate {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .eyebrow {
   font-family: var(--pl-font-label);
   font-weight: 700;
@@ -176,8 +184,8 @@ img {
   min-width: var(--pl-size-badge);
   height: var(--pl-size-badge);
   padding: 0 3px;
-  background: var(--pl-color-danger);
-  color: var(--pl-color-danger-text);
+  background: var(--pl-color-badge-bg);
+  color: var(--pl-color-badge-text);
   font-family: var(--pl-font-body);
   font-weight: 700;
   font-size: var(--pl-font-badge);
@@ -260,12 +268,12 @@ img {
 }
 
 .stat {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--pl-space-12);
   text-align: center;
-  white-space: nowrap;
 }
 
 .stat__value,
@@ -274,8 +282,10 @@ img {
 }
 
 .stat__value {
+  /* Shrinks with its column once the column gets tight, never below 16px. */
+  font-size: max(1rem, min(var(--pl-font-stat), 25cqi));
   font-weight: 700;
-  font-size: var(--pl-font-stat);
+  white-space: nowrap;
   line-height: 1.1;
   text-transform: uppercase;
 }
@@ -285,8 +295,10 @@ img {
 }
 
 .stat__label {
+  max-width: 100%;
   font-size: var(--pl-font-stat-label);
   line-height: 1.3;
+  text-wrap: balance;
 }
 
 /* ---------- content column ---------- */
@@ -305,6 +317,7 @@ img {
 }
 
 .next-up__card {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--pl-space-16);
@@ -334,7 +347,7 @@ img {
 .next-up__price {
   font-family: var(--pl-font-display);
   font-weight: 400;
-  font-size: var(--pl-font-display-xl);
+  font-size: max(1.5rem, min(var(--pl-font-display-xl), 12cqi));
   line-height: 1.1;
   text-transform: uppercase;
 }
@@ -354,6 +367,9 @@ img {
   font-size: var(--pl-font-body-l);
   line-height: 1.3;
   color: var(--pl-color-text-secondary);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .address-link {
@@ -437,8 +453,8 @@ img {
 }
 
 .cta--danger {
-  background: var(--pl-color-bg-page);
-  border: 1px solid var(--pl-color-danger);
+  background: var(--pl-color-danger-bg);
+  border: 1px solid var(--pl-color-danger-border);
   color: var(--pl-color-danger);
 }
 
@@ -460,6 +476,10 @@ img {
   padding-bottom: var(--pl-space-40);
 }
 
+.section--end {
+  padding-bottom: var(--pl-space-52);
+}
+
 .section__title {
   font-family: var(--pl-font-display);
   font-weight: 400;
@@ -478,6 +498,7 @@ img {
 }
 
 .job-row {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: var(--pl-space-8);
@@ -487,14 +508,19 @@ img {
   transition: border-color 0.15s ease;
 }
 
+/*
+ * The time box is sized from its own text (3.6em square), so it grows and shrinks with the
+ * row instead of being a fixed 72px. Its text is capped by the row width (cqi).
+ */
 .time-box {
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: var(--pl-size-time-box);
-  height: var(--pl-size-time-box);
+  width: 3.6em;
+  aspect-ratio: 1;
+  font-size: max(0.9375rem, min(var(--pl-font-display-m), 6cqi));
   border: 1px solid var(--pl-color-border-accent);
   text-transform: uppercase;
   white-space: nowrap;
@@ -502,13 +528,13 @@ img {
 
 .time-box__time {
   font-family: var(--pl-font-display);
-  font-size: var(--pl-font-display-m);
+  font-size: 1em;
   line-height: 1.1;
   color: var(--pl-color-accent);
 }
 
 .time-box__meridiem {
-  font-size: var(--pl-font-body-s);
+  font-size: max(0.6875rem, 0.6em);
   line-height: 1;
   color: var(--pl-color-text-secondary);
 }
@@ -523,7 +549,7 @@ img {
 
 .job-row__client {
   font-family: var(--pl-font-display);
-  font-size: var(--pl-font-display-m);
+  font-size: max(0.9375rem, min(var(--pl-font-display-m), 6cqi));
   line-height: 1.1;
   text-transform: uppercase;
   color: var(--pl-color-text-primary);
@@ -551,13 +577,6 @@ img {
   color: var(--pl-color-text-tertiary);
 }
 
-.job-row__tag > span:first-child {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .job-row__bars {
   display: flex;
   flex: none;
@@ -574,10 +593,9 @@ img {
 
 .job-row__price {
   flex: none;
-  min-width: var(--pl-size-price-min);
-  padding-left: var(--pl-space-24);
+  padding: 0 var(--pl-space-8) 0 var(--pl-space-12);
   font-family: var(--pl-font-display);
-  font-size: var(--pl-font-display-l);
+  font-size: max(1.125rem, min(var(--pl-font-display-l), 7.2cqi));
   line-height: 1.1;
   text-align: right;
   white-space: nowrap;
@@ -587,6 +605,7 @@ img {
 /* ---------- Materials alert ---------- */
 
 .alert-card {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   gap: var(--pl-space-12);
@@ -606,14 +625,20 @@ img {
 
 .alert-card__title {
   font-family: var(--pl-font-display);
-  font-size: var(--pl-font-display-m);
+  font-size: max(0.9375rem, min(var(--pl-font-display-m), 6cqi));
   line-height: 1.1;
   text-transform: uppercase;
   color: var(--pl-color-text-primary);
 }
 
+/* At most two lines, then "…". */
 .alert-card__text {
-  padding-bottom: var(--pl-space-4);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  margin-bottom: var(--pl-space-4);
   font-size: var(--pl-font-body-s);
   line-height: 1.3;
   color: var(--pl-color-text-secondary);
@@ -628,6 +653,7 @@ img {
 }
 
 .todo-grid > li {
+  container-type: inline-size;
   display: flex;
   min-width: 0;
 }
@@ -644,7 +670,7 @@ img {
 
 .todo-card__count {
   font-family: var(--pl-font-display);
-  font-size: var(--pl-font-display-xl);
+  font-size: max(1.5rem, min(var(--pl-font-display-xl), 36cqi));
   line-height: 1.1;
   color: var(--pl-color-accent);
 }
@@ -652,7 +678,7 @@ img {
 .todo-card__title {
   padding-top: var(--pl-space-2);
   font-family: var(--pl-font-display);
-  font-size: var(--pl-font-display-m);
+  font-size: max(0.8125rem, min(var(--pl-font-display-m), 18cqi));
   line-height: 1.1;
   text-transform: uppercase;
   white-space: nowrap;
@@ -686,7 +712,7 @@ img {
   }
 
   .cta--danger:hover {
-    background: rgba(206, 54, 57, 0.12);
+    background: var(--pl-color-danger-bg-hover);
   }
 }
 
@@ -698,49 +724,101 @@ img {
   bottom: 0;
   left: 0;
   right: 0;
-  display: flex;
-  padding: calc(var(--pl-space-12) + var(--pl-space-10)) var(--pl-inline)
-    calc(var(--pl-space-12) + var(--pl-space-10) + env(safe-area-inset-bottom, 0px));
   background: var(--pl-color-nav-bg);
+}
+
+/*
+ * The row scrolls sideways (finger, trackpad or mouse drag, see app.js) when the screen is
+ * too narrow for every tab at its minimum width; otherwise tabs share the width evenly.
+ */
+.tabbar__scroller {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  padding: var(--pl-nav-pad-block) var(--pl-inline) calc(var(--pl-nav-pad-block) + env(safe-area-inset-bottom, 0px));
+}
+
+.tabbar__scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.tabbar__scroller.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
+
+/* Fades hint that more tabs are off-screen. */
+.tabbar::before,
+.tabbar::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: 32px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.tabbar::before {
+  left: 0;
+  background: linear-gradient(to right, var(--pl-color-nav-bg), transparent);
+}
+
+.tabbar::after {
+  right: 0;
+  background: linear-gradient(to left, var(--pl-color-nav-bg), transparent);
+}
+
+.tabbar.has-more-left::before,
+.tabbar.has-more-right::after {
+  opacity: 1;
 }
 
 .tabbar__item {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 0 var(--pl-nav-item-min);
   flex-direction: column;
   align-items: center;
-  gap: var(--pl-space-8);
-  min-width: 0;
+  gap: var(--pl-nav-gap);
+  min-width: var(--pl-nav-item-min);
+  scroll-snap-align: start;
   color: var(--pl-color-text-secondary);
+  -webkit-user-drag: none;
 }
 
 .tabbar__icon {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--pl-size-tab-icon);
-  height: var(--pl-size-tab-icon);
+  width: var(--pl-nav-icon-box);
+  height: var(--pl-nav-icon-box);
 }
 
 /* Icons are drawn as masks so the active state can recolor them. */
 .tabbar__icon::before {
   content: '';
-  width: var(--pl-size-icon);
-  height: var(--pl-size-icon);
+  width: 24px;
+  height: 24px;
   background: currentColor;
   -webkit-mask: var(--icon) center / contain no-repeat;
   mask: var(--icon) center / contain no-repeat;
 }
 
 .tabbar__icon--home-02 { --icon: url('../assets/icons/home-02.svg'); }
-.tabbar__icon--clipboard { --icon: url('../assets/icons/clipboard.svg'); }
+.tabbar__icon--file-02 { --icon: url('../assets/icons/file-02.svg'); }
 .tabbar__icon--users-02 { --icon: url('../assets/icons/users-02.svg'); }
 .tabbar__icon--bank-note-03 { --icon: url('../assets/icons/bank-note-03.svg'); }
-.tabbar__icon--grid-01 { --icon: url('../assets/icons/grid-01.svg'); }
+.tabbar__icon--settings-02 { --icon: url('../assets/icons/settings-02.svg'); }
 
 .tabbar__label {
   font-family: var(--pl-font-display);
-  font-size: var(--pl-font-display-xs);
+  font-size: var(--pl-nav-label);
   line-height: 1.1;
   text-transform: uppercase;
   white-space: nowrap;
@@ -752,8 +830,18 @@ img {
   color: var(--pl-color-text-on-accent);
 }
 
+/* Wide screens: icon beside label, one slim row. */
+@media (min-width: 640px) {
+  .tabbar__item {
+    flex-direction: row;
+    justify-content: center;
+    gap: 10px;
+  }
+}
+
 @media (hover: hover) {
-  .tabbar__item:not([aria-current='page']):hover .tabbar__icon {
+  .tabbar__item:not([aria-current='page']):hover .tabbar__icon,
+  .tabbar__item:not([aria-current='page']):hover .tabbar__label {
     color: var(--pl-color-text-primary);
   }
 }
@@ -800,7 +888,7 @@ img {
   width: min(calc(100% - 2 * var(--pl-gutter)), 480px);
   padding: var(--pl-space-24) var(--pl-space-16) var(--pl-space-16);
   background: var(--pl-color-bg-surface);
-  border: 1px solid var(--pl-color-danger);
+  border: 1px solid var(--pl-color-danger-border);
   color: var(--pl-color-text-primary);
 }
 

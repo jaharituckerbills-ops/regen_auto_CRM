@@ -110,7 +110,7 @@ function renderToday(data, now) {
       <a class="alert-card" href="#app-settings-inventory" data-part="materials-alert">
         <span class="icon-box">${icon('alert-triangle-amber', 'Warning')}</span>
         <span class="alert-card__body">
-          <span class="alert-card__title">[${data.lowMaterials.length}] Materials Low</span>
+          <span class="alert-card__title truncate">[${data.lowMaterials.length}] Materials Low</span>
           <span class="alert-card__text">${esc(data.lowMaterials.join(', '))}.</span>
         </span>
         <span class="icon-box">${icon('chevron-right')}</span>
@@ -126,7 +126,7 @@ function renderToday(data, now) {
       </ul>
     </section>
 
-    <div class="section section--tight">
+    <div class="section section--end">
       <button class="cta cta--danger" type="button" data-action="call-out-sick">
         <span class="cta__label">Call Out Sick</span>
         <span class="cta__icon">${icon('alert-triangle-dark')}</span>
@@ -180,9 +180,9 @@ function jobRow(job) {
         </span>
         <span class="job-row__info">
           <span class="job-row__client">${esc(job.clientName)}</span>
-          <span class="job-row__meta">${esc(`${job.vehicle} · ${job.address.city}`)}</span>
+          <span class="job-row__meta truncate">${esc(`${job.vehicle} · ${job.address.city}`)}</span>
           <span class="job-row__tag">
-            <span>${esc(`${job.serviceLabel} · ${job.durationHours} ${job.durationHours === 1 ? 'Hr' : 'Hrs'}`)}</span>
+            <span class="truncate">${esc(`${job.serviceLabel} · ${job.durationHours} ${job.durationHours === 1 ? 'Hr' : 'Hrs'}`)}</span>
             <span class="job-row__bars" aria-hidden="true">${bars}</span>
           </span>
         </span>
@@ -247,6 +247,61 @@ function render() {
   });
 }
 
+/* ---------- tab bar: drag to scroll + edge fades ---------- */
+
+const tabbar = document.querySelector('.tabbar');
+const scroller = tabbar.querySelector('.tabbar__scroller');
+
+function updateTabbarFades() {
+  const max = scroller.scrollWidth - scroller.clientWidth;
+  tabbar.classList.toggle('has-more-left', scroller.scrollLeft > 2);
+  tabbar.classList.toggle('has-more-right', scroller.scrollLeft < max - 2);
+}
+
+function revealActiveTab() {
+  const active = scroller.querySelector('[aria-current="page"]');
+  if (active && scroller.scrollWidth > scroller.clientWidth) {
+    active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
+// Touch and trackpads scroll natively; this adds click-and-drag for a mouse.
+let drag = null;
+let suppressClick = false;
+scroller.addEventListener('pointerdown', (event) => {
+  suppressClick = false;
+  if (event.pointerType !== 'mouse' || event.button !== 0) return;
+  if (scroller.scrollWidth <= scroller.clientWidth) return;
+  drag = { x: event.clientX, left: scroller.scrollLeft, moved: false };
+});
+window.addEventListener('pointermove', (event) => {
+  if (!drag) return;
+  const dx = event.clientX - drag.x;
+  if (!drag.moved && Math.abs(dx) < 5) return;
+  drag.moved = true;
+  scroller.classList.add('is-dragging');
+  scroller.scrollLeft = drag.left - dx;
+});
+window.addEventListener('pointerup', () => {
+  if (!drag) return;
+  suppressClick = drag.moved; // the click that ends a drag shouldn't switch tabs
+  drag = null;
+  scroller.classList.remove('is-dragging');
+});
+scroller.addEventListener('click', (event) => {
+  if (!suppressClick) return;
+  suppressClick = false;
+  event.preventDefault();
+  event.stopPropagation();
+}, true);
+scroller.addEventListener('dragstart', (event) => event.preventDefault());
+scroller.addEventListener('scroll', updateTabbarFades, { passive: true });
+const tabbarObserver = new ResizeObserver(() => {
+  updateTabbarFades();
+  revealActiveTab();
+});
+tabbarObserver.observe(scroller);
+
 /* ---------- actions ---------- */
 
 const toast = document.getElementById('toast');
@@ -280,6 +335,7 @@ sickDialog.addEventListener('close', () => {
 
 window.addEventListener('hashchange', () => {
   render();
+  revealActiveTab();
   window.scrollTo(0, 0);
 });
 render();
