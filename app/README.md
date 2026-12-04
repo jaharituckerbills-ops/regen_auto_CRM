@@ -42,9 +42,11 @@ Then open http://localhost:8000.
   one line with "…"; the materials list stops at two lines.
 - Backgrounds (hero photo, top bar, lime stat bar, tab bar) run edge to edge; content
   (logo/profile, stats, cards, buttons) stays in a centered 700px column.
-- Bottom nav: compact (Figma sizes, not scaled up). From 640px wide it becomes one slim row
-  with icons beside labels. When the screen is too narrow for all five tabs it scrolls
-  sideways by finger, trackpad or mouse drag, with a fade showing more tabs off-screen.
+- Bottom nav: compact, icon stacked over label at every size, not scaled up (Figma sizes:
+  40px icon box, 6px gap, 14px label; 10px top/bottom padding on phones, 12px from 640px).
+  Tabs never get narrower than 72px; below that (under ~384px wide) the row swipes sideways
+  by finger, trackpad or mouse drag, sized so half a tab peeks at the edge, with a fade on
+  whichever side has more tabs.
 - Greeting (morning/afternoon/evening), date and job count are computed live.
 - The address opens Google Maps directions; job rows, Open Job, the materials alert and the
   to-do cards link to their tabs.

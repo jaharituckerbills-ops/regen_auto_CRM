@@ -736,8 +736,10 @@ img {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--pl-nav-pad-inline);
   scrollbar-width: none;
-  padding: var(--pl-nav-pad-block) var(--pl-inline) calc(var(--pl-nav-pad-block) + env(safe-area-inset-bottom, 0px));
+  padding: var(--pl-nav-pad-block) max(var(--pl-nav-pad-inline), calc((100% - var(--pl-content-max)) / 2))
+    calc(var(--pl-nav-pad-block) + env(safe-area-inset-bottom, 0px));
 }
 
 .tabbar__scroller::-webkit-scrollbar {
@@ -791,6 +793,11 @@ img {
   -webkit-user-drag: none;
 }
 
+/* Swipe mode: equal tabs sized by app.js so about half a tab peeks at the edge. */
+.tabbar__scroller.is-overflowing .tabbar__item {
+  flex: 0 0 var(--pl-nav-item-w, var(--pl-nav-item-min));
+}
+
 .tabbar__icon {
   display: flex;
   flex: none;
@@ -828,15 +835,6 @@ img {
 .tabbar__item[aria-current='page'] .tabbar__icon {
   background: var(--pl-color-accent);
   color: var(--pl-color-text-on-accent);
-}
-
-/* Wide screens: icon beside label, one slim row. */
-@media (min-width: 640px) {
-  .tabbar__item {
-    flex-direction: row;
-    justify-content: center;
-    gap: 10px;
-  }
 }
 
 @media (hover: hover) {

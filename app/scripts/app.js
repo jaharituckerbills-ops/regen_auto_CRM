@@ -252,6 +252,25 @@ function render() {
 const tabbar = document.querySelector('.tabbar');
 const scroller = tabbar.querySelector('.tabbar__scroller');
 
+/**
+ * If the tabs can't all fit at their minimum width, switch to swipe mode and size the tabs so
+ * the last visible one is cut in half: a cue that the row scrolls.
+ */
+function layoutTabbar() {
+  const items = scroller.querySelectorAll('.tabbar__item');
+  const style = getComputedStyle(scroller);
+  const available = scroller.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const min = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--pl-nav-item-min')) || 72;
+  const overflowing = items.length * min > available + 0.5;
+  scroller.classList.toggle('is-overflowing', overflowing);
+  if (overflowing) {
+    const whole = Math.max(1, Math.floor(available / min - 0.5));
+    scroller.style.setProperty('--pl-nav-item-w', `${available / (whole + 0.5)}px`);
+  } else {
+    scroller.style.removeProperty('--pl-nav-item-w');
+  }
+}
+
 function updateTabbarFades() {
   const max = scroller.scrollWidth - scroller.clientWidth;
   tabbar.classList.toggle('has-more-left', scroller.scrollLeft > 2);
@@ -297,6 +316,7 @@ scroller.addEventListener('click', (event) => {
 scroller.addEventListener('dragstart', (event) => event.preventDefault());
 scroller.addEventListener('scroll', updateTabbarFades, { passive: true });
 const tabbarObserver = new ResizeObserver(() => {
+  layoutTabbar();
   updateTabbarFades();
   revealActiveTab();
 });

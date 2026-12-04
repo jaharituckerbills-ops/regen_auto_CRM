@@ -91,12 +91,16 @@
   --pl-space-52: clamp(3.0802rem, 2.6481rem + 2.4691vw, 4.5rem);            /* 52 -> 72 */
   --pl-gutter: clamp(0.8642rem, 0.5185rem + 1.9753vw, 2rem);                /* 16 -> 32 */
 
-  /* Bottom nav: deliberately compact and not scaled up (Figma: 40px icon box, 14px label). */
+  /*
+   * Bottom nav: compact and not scaled up (Figma: 40px icon box, 6px gap, 14px label).
+   * Tabs never get narrower than --pl-nav-item-min; below that the row swipes sideways.
+   */
   --pl-nav-icon-box: 40px;
   --pl-nav-label: 0.875rem;
   --pl-nav-gap: 6px;
-  --pl-nav-pad-block: 22px;
-  --pl-nav-item-min: 68px;
+  --pl-nav-pad-block: 10px;
+  --pl-nav-pad-inline: 12px;
+  --pl-nav-item-min: 72px;
   --pl-tabbar-height: calc(2 * var(--pl-nav-pad-block) + var(--pl-nav-icon-box) + var(--pl-nav-gap) + 1.1 * var(--pl-nav-label));
 
   /* Layout: backgrounds run edge to edge; content stays in a centered 700px column. */
@@ -107,10 +111,8 @@
   --pl-radius: 0; /* the design is square-cornered throughout */
 }
 
-/* Wider screens: the nav switches to icon-beside-label rows, so it is much shorter. */
 @media (min-width: 640px) {
   :root {
     --pl-nav-pad-block: 12px;
-    --pl-tabbar-height: calc(2 * var(--pl-nav-pad-block) + var(--pl-nav-icon-box));
   }
 }
