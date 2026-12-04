@@ -24,7 +24,7 @@ Then open http://localhost:8000.
 | `styles/tokens.css` | Design tokens (`--pl-*` custom properties, per spec 11) |
 | `styles/fonts.css` | Self-hosted Anton, Barlow Condensed, Clash Display |
 | `styles/app.css` | Components and layout |
-| `scripts/app.js` | Hash router (`#/today`, `#/jobs`, …) and Today view rendering |
+| `scripts/app.js` | Hash router (`#today`, `#jobs-1002`, …) and Today view rendering |
 | `scripts/data/sample-today.js` | Sample data matching the design; swap for the API later |
 | `assets/` | Logo, hero photo, icons and fonts exported from Figma |
 
@@ -37,7 +37,8 @@ Then open http://localhost:8000.
   to-do cards link to their tabs.
 - The bottom tab bar switches tabs. Jobs, Clients, Money and Settings are placeholders
   until they are designed.
-- Call Out Sick, notifications and profile are demo stubs (no backend yet).
+- Call Out Sick asks for confirmation in an in-page dialog; it, notifications and profile are
+  demo stubs (no backend yet).
 
 ## Notes
 

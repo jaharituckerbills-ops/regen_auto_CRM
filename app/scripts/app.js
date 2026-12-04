@@ -52,7 +52,7 @@ function topBar(data) {
   const unread = data.unreadNotifications;
   return `
     <header class="topbar" data-part="topbar">
-      <a class="topbar__logo" href="#/today" aria-label="Regen Light, home">
+      <a class="topbar__logo" href="#today" aria-label="Regen Light, home">
         <img src="assets/images/logo.svg" width="202" height="44" alt="">
       </a>
       <div class="topbar__actions">
@@ -107,7 +107,7 @@ function renderToday(data, now) {
 
     ${data.lowMaterials.length ? `
     <div class="section section--tight">
-      <a class="alert-card" href="#/settings/inventory" data-part="materials-alert">
+      <a class="alert-card" href="#app-settings-inventory" data-part="materials-alert">
         <span class="icon-box">${icon('alert-triangle-amber', 'Warning')}</span>
         <span class="alert-card__body">
           <span class="alert-card__title">[${data.lowMaterials.length}] Materials Low</span>
@@ -120,9 +120,9 @@ function renderToday(data, now) {
     <section class="section section--last" aria-labelledby="todo-title">
       <h2 class="section__title" id="todo-title">To-Do List</h2>
       <ul class="todo-grid">
-        ${todoCard(data.todo.requests, data.todo.requests === 1 ? 'Request' : 'Requests', 'Book or offer times', '#/jobs?filter=requests')}
-        ${todoCard(data.todo.waiting, 'Waiting', 'On client’s time selection', '#/jobs?filter=waiting')}
-        ${todoCard(data.todo.unpaid, 'Unpaid', 'Payment Link sent', '#/money?filter=unpaid')}
+        ${todoCard(data.todo.requests, data.todo.requests === 1 ? 'Request' : 'Requests', 'Book or offer times', '#jobs-requests')}
+        ${todoCard(data.todo.waiting, 'Waiting', 'On client’s time selection', '#jobs-waiting')}
+        ${todoCard(data.todo.unpaid, 'Unpaid', 'Payment Link sent', '#money-unpaid')}
       </ul>
     </section>
 
@@ -149,7 +149,7 @@ function nextUp(job) {
           </div>
           <p class="next-up__price">${formatMoney(job.priceCents)}</p>
         </div>
-        <a class="address-link" href="${mapsUrl(a)}" target="_blank" rel="noopener"
+        <a class="address-link" href="${mapsUrl(a)}" rel="noopener"
           aria-label="Directions to ${esc(`${a.line1}, ${a.city}`)} (opens maps)">
           <span class="address-link__map">${icon('map-01')}</span>
           <span class="address-link__text">
@@ -158,7 +158,7 @@ function nextUp(job) {
           </span>
           <span class="icon-box">${icon('arrow-up-right-light')}</span>
         </a>
-        <a class="cta cta--primary" href="#/jobs/${esc(job.id)}">
+        <a class="cta cta--primary" href="#jobs-${esc(job.id)}">
           <span class="cta__label">Open Job</span>
           <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
         </a>
@@ -173,7 +173,7 @@ function jobRow(job) {
     .join('');
   return `
     <li>
-      <a class="job-row" href="#/jobs/${esc(job.id)}">
+      <a class="job-row" href="#jobs-${esc(job.id)}">
         <span class="time-box" aria-label="${time} ${meridiem}">
           <span class="time-box__time">${time}</span>
           <span class="time-box__meridiem">${meridiem}</span>
@@ -210,7 +210,7 @@ function renderPlaceholder(data, title) {
     <section class="section placeholder">
       <h1 class="section__title placeholder__title">${esc(title)}</h1>
       <p class="placeholder__text">This tab hasn’t been designed yet.</p>
-      <a class="cta cta--primary" href="#/today">
+      <a class="cta cta--primary" href="#today">
         <span class="cta__label">Back to Today</span>
         <span class="cta__icon">${icon('arrow-up-right-dark')}</span>
       </a>
@@ -224,15 +224,16 @@ const TABS = {
   jobs: 'Jobs',
   clients: 'Clients',
   money: 'Money',
-  settings: 'Settings',
+  'app-settings': 'Settings',
 };
 
 const view = document.getElementById('view');
 const tabLinks = document.querySelectorAll('[data-tab]');
 
+/** Hashes are plain names: "#jobs", or "#jobs-1002" for something inside a tab. */
 function currentTab() {
-  const key = location.hash.replace(/^#\/?/, '').split(/[/?]/)[0];
-  return key in TABS ? key : 'today';
+  const hash = location.hash.slice(1);
+  return Object.keys(TABS).find((key) => hash === key || hash.startsWith(`${key}-`)) ?? 'today';
 }
 
 function render() {
@@ -261,14 +262,19 @@ view.addEventListener('click', (event) => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
   if (action === 'call-out-sick') {
-    if (window.confirm('Call out sick for today?')) {
-      // TODO: wire to the timesheets/availability API (docs/brain/09) once the backend exists.
-      showToast('Demo only: call-out isn’t connected to scheduling yet.');
-    }
+    sickDialog.showModal();
   } else if (action === 'notifications') {
     showToast('Notifications are coming soon.');
   } else if (action === 'profile') {
     showToast('Profile is coming soon.');
+  }
+});
+
+const sickDialog = document.getElementById('sick-dialog');
+sickDialog.addEventListener('close', () => {
+  if (sickDialog.returnValue === 'confirm') {
+    // TODO: wire to the timesheets/availability API (docs/brain/09) once the backend exists.
+    showToast('Demo only: call-out isn’t connected to scheduling yet.');
   }
 });
 
