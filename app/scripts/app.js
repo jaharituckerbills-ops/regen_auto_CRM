@@ -405,7 +405,7 @@ bookingSheet.addEventListener('close', () => {
   if (demo) {
     showToast('Demo only: add the CRM URL and key in app/config.js to save bookings.');
   } else {
-    showToast(`${status === 'scheduled' ? 'Booked' : 'Request saved'}${when ? `: ${when}` : ''}.`);
+    showToast(`${status === 'scheduled' ? 'Booked' : 'Saved'}${when ? `: ${when}` : ''}.`);
   }
 });
 

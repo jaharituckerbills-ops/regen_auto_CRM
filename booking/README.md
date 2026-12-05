@@ -15,12 +15,13 @@ paste its URL and public key into each (see "Connect" below).
 1. **Vehicle**: year, make, model (sets the price, as before).
 2. **Service**: headlights, or headlights + fog lights.
 3. **Lens condition**.
-4. **Schedule** (new):
-   - **Pick a time**: open times for the next 21 days. They come from your open hours,
-     blackout days, existing bookings and how many crews you have. A job's length depends
-     on the vehicle and service, so a truck with fog lights needs a longer gap than a sedan.
-   - **Request a day**: a day plus Morning, Afternoon, Evening or Any time. It's saved as a
-     request; you confirm a time with the customer, then schedule it.
+4. **Schedule** (new): the customer picks a day, then the time the appointment starts.
+   - Start times run from 9 AM to the last start at 4 PM, Monday to Saturday. There are no
+     evening starts: calls can come in until 6, but jobs don't start that late.
+   - Once the backend is connected, only free times are shown. They come from the start
+     window, blackout days, existing bookings and how many crews you have. A job's length
+     depends on the vehicle and service, so a truck with fog lights blocks a longer stretch
+     than a sedan.
 5. **Contact details**: name, phone, email, address and photo, plus a required
    **preferred contact** (Text, Call or Email).
 
@@ -40,20 +41,21 @@ New panel groups:
 | Group | What it does |
 |---|---|
 | CRM Connection | URL + public key of the backend (below) |
-| Scheduling | Time zone, days shown, which mode opens first, turn either mode off, Sample Times |
+| Scheduling | Time zone, days shown, and the start times offered until the backend is connected: open days, first start, last start, spacing, notice |
 | Schedule Text | Every word on step 4 and the "You're booked" screen |
 | Calendar Day / Time Slots / Schedule Labels | Fonts for step 4 |
 | Show Step | Now has 4 Schedule and 5 Contact for designing on the canvas |
 
-**Until a backend is connected**, the live site shows only "Request a day" (there are no
-real times to offer). The canvas always shows sample times so you can design step 4. The
-**Sample Times** switch shows them on the live site too: testing only, because visitors
-could then book times that don't exist.
+**Until a backend is connected**, the start times come from the **Scheduling** panel (9 AM
+to 4 PM, Monday to Saturday, hourly, 2 hours' notice). The form can't see your other bookings
+yet, so the button reads "Request appointment" and the customer is told you'll confirm their
+time. Once connected, the button reads "Book appointment" and the time is booked for real.
 
 **Submit URL** (your Google Sheet / Gmail Apps Script) still works, with or without the
 backend. With both set, the booking is saved to the backend first and a copy goes to the
-sheet, which now has new columns: `preferredContact`, `appointment`, `appointmentType`,
-`slotStart`, `requestedDate`, `requestedWindow`, `requestId`, `source`. Add matching
+sheet, which now has new columns: `preferredContact`, `appointment` (e.g. "Tue, Dec 8 at
+9:00 AM"), `appointmentDate`, `slotStart`, `appointmentStatus` ("To confirm" without the
+backend, "Booked" with it), `requestId`, `source`. Add matching
 columns to the sheet's header row if your script maps fields by name.
 
 ## Connect
@@ -69,11 +71,12 @@ columns to the sheet's header row if your script maps fields by name.
 
    It changes no existing table.
 3. Set your schedule in the **Table Editor**:
-   - `business_hours`: one row per open weekday (0 = Sunday). It starts as Monday to
-     Saturday, 8 AM to 8 PM.
+   - `business_hours`: one row per weekday you take appointments (0 = Sunday), with the
+     `first_start` and `last_start` times. It starts as Monday to Saturday, 9:00 to 16:00.
+     A job that starts at the last start time can run past it.
    - `business_settings`:
      - `crews`: jobs at the same time (starts at 2);
-     - `slot_interval_minutes`: spacing between start times (60);
+     - `slot_interval_minutes`: spacing between start times (60, so 9, 10 … 4);
      - `min_notice_minutes`: website lead time (120);
      - `standard_minutes`, `premium_minutes`, `fog_minutes`: job lengths (90 / 120 / +30);
      - prices in cents (14900 / 26900 / +3000);
@@ -124,16 +127,15 @@ Dates are in the business time zone; times are ISO 8601 (UTC is fine).
     {
       "date": "2026-12-08",
       "status": "open",
-      "slots": [{ "start": "2026-12-08T16:00:00Z", "end": "2026-12-08T17:30:00Z" }],
-      "windows": { "morning": 4, "afternoon": 5, "evening": 1 }
+      "slots": [{ "start": "2026-12-08T17:00:00Z", "end": "2026-12-08T18:30:00Z" }]
     },
-    { "date": "2026-12-13", "status": "closed", "slots": [], "windows": { "morning": 0, "afternoon": 0, "evening": 0 } }
+    { "date": "2026-12-13", "status": "closed", "slots": [] }
   ]
 }
 ```
 
-`status` is `open`, `full` or `closed`; `windows` counts open times per part of the day
-(it decides which parts can be requested).
+`status` is `open`, `full` or `closed`. List only start times that are free; the form
+shows exactly these.
 
 **`POST {base}/bookings`** with a JSON body:
 
@@ -146,20 +148,19 @@ Dates are in the business time zone; times are ISO 8601 (UTC is fine).
   "service": "headfog", "serviceLabel": "Headlights + Fog Lights",
   "condition": "cloudy", "conditionLabel": "Cloudy or Yellowed",
   "priceCents": 29900,
-  "schedule": { "mode": "slot", "slotStart": "2026-12-08T16:00:00Z", "date": "2026-12-08",
-                "window": null, "timezone": "America/Los_Angeles", "label": "Tue, Dec 8 at 8:00 AM" },
+  "schedule": { "slotStart": "2026-12-08T17:00:00Z", "date": "2026-12-08",
+                "timezone": "America/Los_Angeles", "label": "Tue, Dec 8 at 9:00 AM" },
   "contact": { "name": "Maya Chen", "phone": "(925) 555-0123", "email": "maya@example.com",
                "address": "123 Strawberry Lane, San Ramon", "preferred": "text" },
   "photo": { "data": "<base64 JPEG, max 1600px>", "type": "image/jpeg", "name": "IMG_0042.jpg" }
 }
 ```
 
-For a day request, `schedule` is `{ "mode": "request", "slotStart": null, "date": "…",
-"window": "morning" | "afternoon" | "evening" | "any" }`. `photo` is `null` when none was added.
+`photo` is `null` when none was added.
 
 The response is:
 
-- **201/200:** `{ "ok": true, "id": "…", "status": "scheduled" | "requested", "startsAt": "…" }`
+- **201/200:** `{ "ok": true, "id": "…", "status": "scheduled", "startsAt": "…" }`
 - **409:** `{ "error": "slot_taken" }`. The customer goes back to step 4 with fresh times.
 - **429:** `{ "error": "rate_limited" }`
 

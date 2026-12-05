@@ -940,7 +940,8 @@ img {
   margin: 0;
   padding: 0;
   border: 0;
-  background: var(--pl-color-bg-surface);
+  /* The form card sits on the ink page color, as it does on the website */
+  background: var(--pl-color-bg-page);
   color: var(--pl-color-text-primary);
 }
 
@@ -955,7 +956,8 @@ img {
 
 @media (min-width: 740px) {
   .sheet {
-    width: min(calc(100% - 2 * var(--pl-gutter)), var(--pl-content-max));
+    /* the website's 560px card, plus the body padding */
+    width: min(calc(100% - 2 * var(--pl-gutter)), calc(560px + 2 * var(--pl-space-24) + 2px));
     height: auto;
     max-height: min(calc(100% - 2 * var(--pl-space-24)), 1100px);
     margin: auto;
@@ -1005,7 +1007,13 @@ img {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding: var(--pl-space-12) var(--pl-space-12) calc(var(--pl-space-12) + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 740px) {
+  .sheet__body {
+    padding: var(--pl-space-24);
+  }
 }
 
 .sheet__status {

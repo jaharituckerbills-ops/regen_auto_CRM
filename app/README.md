@@ -57,10 +57,11 @@ Then open http://localhost:8000.
 - The bottom tab bar switches tabs. Jobs, Clients, Money and Settings are placeholders
   until they are designed.
 - "+" (fixed just above the nav, on the right edge of the content column) opens
-  **New appointment**: the website's 5-step booking form in a sheet, styled with the CRM's
-  colors and fonts, for booking customers who call or text. It loads on first tap. Closing
-  it keeps a half-filled form; after a booking, the next "+" starts fresh and a toast
-  confirms the time. With `config.js` empty it runs on sample times and saves nothing.
+  **New appointment**: the website's 5-step booking form in a sheet, styled to match the
+  website form exactly (same fonts, sizes, borders and buttons), for booking customers who
+  call or text. It loads on first tap. Closing it keeps a half-filled form; after a booking,
+  the next "+" starts fresh and a toast confirms the time. With `config.js` empty it offers
+  the default start times (9 AM to 4 PM, Monday to Saturday) and saves nothing.
 - Call Out Sick asks for confirmation in an in-page dialog; it, notifications and profile are
   demo stubs (no backend yet).
 

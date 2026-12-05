@@ -31,14 +31,16 @@ export type MountOptions = {
     onBooked?: (result: BookingResult) => void
 }
 
-// CRM palette (app/styles/tokens.css): ink, forest, lime, cream, sage
+// Website palette (identical to the CRM tokens in app/styles/tokens.css). Every value below was
+// measured from the live website form so the two look the same: Anton titles, Barlow Condensed
+// Bold step labels, Clash Display everywhere else.
 const INK = "#010902"
 const FOREST = "#0e241a"
+const FIELD = "#07160d"
 const LIME = "#d0fe38"
 const CREAM = "#f8f7ef"
 const SAGE = "#b5cab7"
-const LINE = "rgba(181, 202, 183, 0.24)"
-const LINE_STRONG = "rgba(181, 202, 183, 0.36)"
+const LINE = "#2a3a2f"
 
 const display = (fontSize: number, extra: any = {}) => ({
     fontFamily: "'Anton', Impact, 'Arial Narrow', sans-serif",
@@ -50,13 +52,14 @@ const body = (fontSize: number, fontWeight = 400, extra: any = {}) => ({
     fontFamily: "'Clash Display', 'Helvetica Neue', Arial, sans-serif",
     fontWeight,
     fontSize: `${fontSize}px`,
+    letterSpacing: "0em",
     ...extra,
 })
 const label = (fontSize: number, extra: any = {}) => ({
     fontFamily: "'Barlow Condensed', 'Arial Narrow', sans-serif",
     fontWeight: 700,
     fontSize: `${fontSize}px`,
-    letterSpacing: "0.06em",
+    letterSpacing: "0em",
     ...extra,
 })
 
@@ -64,96 +67,121 @@ const THEME = {
     colors: {
         accent: LIME,
         onAccent: INK,
-        glow: "rgba(208, 254, 56, 0.16)",
+        glow: "rgba(208, 254, 56, 0.2)",
         asterisk: LIME,
         background: FOREST,
-        inputBg: INK,
-        optionBg: "#0a1c14",
-        selectedBg: "#16341f",
+        inputBg: FIELD,
+        optionBg: FOREST,
+        selectedBg: FIELD,
         heading: CREAM,
         text: CREAM,
-        textSoft: "#dbe5dc",
+        textSoft: SAGE,
         muted: SAGE,
-        labelText: SAGE,
+        labelText: "#c9cfc2",
         stepLabel: LIME,
         backText: SAGE,
-        placeholder: "rgba(181, 202, 183, 0.56)",
-        disabledText: "rgba(181, 202, 183, 0.64)",
-        error: "#f2847b",
+        placeholder: "#859788",
+        disabledText: SAGE,
+        error: "#ff8a7a",
     },
     borderColors: {
-        cardBorder: "transparent",
-        divider: LINE,
-        stepLine: LINE_STRONG,
+        cardBorder: "rgba(208, 254, 56, 0.5)",
+        divider: LIME,
+        stepLine: "#2f453a",
         stepLineActive: LIME,
-        stepBoxBorder: LINE_STRONG,
-        inputBorder: LINE_STRONG,
+        stepBoxBorder: LINE,
+        inputBorder: LINE,
         focusBorder: LIME,
-        optionBorder: LINE,
+        optionBorder: LIME,
         optionSelectedBorder: LIME,
-        iconBoxBorder: "rgba(208, 254, 56, 0.36)",
+        iconBoxBorder: LIME,
         infoBorder: LINE,
         chipBorder: LINE,
-        uploadBorder: LINE_STRONG,
+        uploadBorder: INK,
     },
-    sizes: { cardBorderWidth: 0, padding: 24 },
+    sizes: {
+        padding: 28,
+        cardBorderWidth: 1,
+        sectionGap: 30,
+        headerGap: 10,
+        fieldGap: 16,
+        footerPaddingTop: 16,
+        footerGap: 26,
+        stepBox: 52,
+        stepLineThickness: 4,
+        stepLineGap: 10,
+        inputHeight: 52,
+        inputPaddingX: 16,
+        optionHeight: 92,
+        optionPaddingX: 17,
+        buttonHeight: 52,
+        iconBox: 52,
+    },
     vehicleBar: {
-        background: INK,
-        border: LINE,
-        nameColor: CREAM,
+        background: FIELD,
+        borderWidth: 0,
+        paddingX: 12,
+        paddingY: 14,
+        nameColor: SAGE,
         badgeFill: LIME,
-        badgeText: INK,
+        badgeText: FOREST,
+        badgePaddingX: 17,
+        badgePaddingY: 8,
     },
     doneSummary: { labelColor: SAGE, priceColor: LIME },
     addressDropdown: {
         background: FOREST,
         border: LIME,
         divider: LINE,
-        hoverBg: "#16341f",
+        hoverBg: FIELD,
         mainText: CREAM,
         subText: SAGE,
         icon: LIME,
     },
-    titleFont: display(34, { lineHeight: "1.05em" }),
-    subtitleFont: body(15, 400, { lineHeight: "1.45em" }),
-    stepLabelFont: label(14, { letterSpacing: "0.16em", lineHeight: "1em" }),
-    backFont: label(14, { letterSpacing: "0.12em", lineHeight: "1em" }),
-    stepNumberFont: body(14, 700, { lineHeight: "1em" }),
-    labelFont: label(15, { lineHeight: "1.2em" }),
-    inputFont: body(16, 400, { lineHeight: "1.2em" }),
-    optionTitleFont: body(16, 700, { lineHeight: "1.25em" }),
-    optionHintFont: body(13, 400, { lineHeight: "1.4em" }),
-    priceFont: display(32, { lineHeight: "1em" }),
-    donePriceFont: display(64, { lineHeight: "1em" }),
-    badgeFont: label(13, { letterSpacing: "0.08em", lineHeight: "1.2em" }),
-    totalLabelFont: label(13, { letterSpacing: "0.12em", lineHeight: "1.3em" }),
-    buttonFont: body(16, 700, { letterSpacing: "0.08em", lineHeight: "1em" }),
-    bottomBackFont: body(15, 700, { letterSpacing: "0.08em", lineHeight: "1em" }),
-    noteFont: body(12, 400, { lineHeight: "1.5em" }),
-    suggestionFont: body(14, 700, { lineHeight: "1.3em" }),
-    suggestionHintFont: body(12, 400, { lineHeight: "1.3em" }),
-    vehicleNameFont: body(15, 700, { letterSpacing: "0.02em", lineHeight: "1.2em" }),
-    vehicleCaptionFont: label(13, { letterSpacing: "0.12em", lineHeight: "1.2em" }),
-    dayFont: display(24, { lineHeight: "1em" }),
-    slotFont: body(15, 700, { lineHeight: "1em" }),
-    scheduleLabelFont: label(13, { letterSpacing: "0.1em", lineHeight: "1.2em" }),
-    textCase: { fieldLabels: "uppercase" },
-    doneButton: { label: "Book another" },
+    titleFont: display(52, { lineHeight: "1.05em" }),
+    subtitleFont: body(20, 400, { lineHeight: "1.2em" }),
+    stepLabelFont: label(24, { lineHeight: "1em" }),
+    backFont: label(21, { lineHeight: "1em" }),
+    stepNumberFont: body(15, 700, { lineHeight: "1em" }),
+    labelFont: body(17, 400, { lineHeight: "1.2em" }),
+    inputFont: body(20, 400, { lineHeight: "1.2em" }),
+    optionTitleFont: body(20, 400, { lineHeight: "1.25em" }),
+    optionHintFont: body(16, 400, { lineHeight: "1.3em" }),
+    priceFont: body(29, 700, { lineHeight: "1em" }),
+    donePriceFont: body(64, 700, { lineHeight: "1em" }),
+    badgeFont: body(14, 700, { lineHeight: "1.2em" }),
+    totalLabelFont: label(24, { lineHeight: "1.2em" }),
+    buttonFont: body(20, 400, { lineHeight: "1em" }),
+    bottomBackFont: body(20, 400, { lineHeight: "1em" }),
+    noteFont: body(16, 400, { lineHeight: "1.3em" }),
+    suggestionFont: body(16, 400, { lineHeight: "1.3em" }),
+    suggestionHintFont: body(14, 400, { lineHeight: "1.3em" }),
+    vehicleNameFont: body(16, 700, { lineHeight: "1.2em" }),
+    vehicleCaptionFont: label(16, { lineHeight: "1.2em" }),
+    dayFont: body(22, 700, { lineHeight: "1em" }),
+    slotFont: body(17, 400, { lineHeight: "1em" }),
+    scheduleLabelFont: label(18, { lineHeight: "1.2em" }),
+    textCase: {
+        fieldLabels: "none",
+        button: "capitalize",
+        doneButton: "capitalize",
+        bottomBack: "capitalize",
+    },
+    doneButton: { label: "Book another", height: 52 },
 }
 
 // Same form, worded for staff booking on a customer's behalf
 const STAFF_TEXT = {
     step4Subtitle: "Where we'll meet the customer, and how they'd like to hear from us.",
     finePrint: "Price follows the vehicle, same as the website.",
-    submitLabel: "Save request",
-    doneTitle: "Request saved",
+    submitLabel: "Save appointment",
+    doneTitle: "Appointment saved",
     doneMessage: "Saved for {when}. Preferred contact: {contact}.",
     sendErrorMessage: "Couldn't save the booking. Check the connection and try again.",
 }
 const STAFF_SCHEDULE_TEXT = {
-    subtitle: "Book an open time, or log the day the customer asked for.",
-    requestNote: "Saved as a request: confirm a time with the customer, then schedule it.",
-    bookLabel: "Book it",
+    subtitle: "Pick the day and the time the appointment starts.",
+    bookLabel: "Book appointment",
     doneBookedTitle: "Booked",
     doneBookedMessage: "On the schedule. Preferred contact: {contact}.",
 }
@@ -161,7 +189,6 @@ const STAFF_SCHEDULE_TEXT = {
 export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
     const root = createRoot(el)
     let generation = 0
-    const connected = !!(opts.crmUrl && opts.crmUrl.trim())
     const render = () =>
         root.render(
             <RegenQuoteForm
@@ -170,11 +197,7 @@ export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
                 text={STAFF_TEXT}
                 scheduleText={STAFF_SCHEDULE_TEXT}
                 behavior={{ rememberProgress: false }}
-                scheduling={{
-                    timezone: opts.timezone || "America/Los_Angeles",
-                    // Not connected yet: show sample times so the flow can be tried out.
-                    sampleTimes: !connected,
-                }}
+                scheduling={{ timezone: opts.timezone || "America/Los_Angeles" }}
                 crm={{
                     url: opts.crmUrl || "",
                     key: opts.crmKey || "",

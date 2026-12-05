@@ -7,8 +7,10 @@ import { addPropertyControls, ControlType, RenderTarget } from "framer"
  * Paste this whole file into a Framer code file (Assets → Code → New File).
  * Every font, text case, gap, border, color, label and price is editable in the right-hand panel.
  *
- * v4: five steps. Step 4 is scheduling: pick an open time (live from the CRM: open hours,
- * existing bookings and how many crews are free) or request a day and a time of day.
+ * v4: five steps. Step 4 is scheduling: the customer picks a day and the time the appointment
+ * starts. Once the CRM is connected, only times it has free are shown (its start window, days
+ * off, existing bookings and how many crews are free); until then, start times come from the
+ * panel's Scheduling hours (9 AM to the last start at 4 PM, Monday to Saturday, by default).
  * Step 5 is contact details, now with a required preferred contact method (Text, Call or Email).
  * Connect it to the CRM in the panel under "CRM Connection": paste a Supabase project URL and
  * its publishable (anon) key, or the address of any server that speaks the same two requests
@@ -116,11 +118,18 @@ const RETIRED_TEXT: Record<string, RegExp> = {
     step3Subtitle: /condition sets .*price/i,
     step4Subtitle: /quote will be sent|text you to confirm and schedule/i,
     finePrint: /based on .*lens condition|quotes are firm/i,
-    doneMessage: /firm quote|offer the next available appointment times/i,
+    doneMessage:
+        /firm quote|offer the next available appointment times|confirm a time on \{when\}/i,
     totalLabel: /^(starting|estimated) total$/i,
     submitLabel: /^request my quote$/i,
     standardTierLabel: /^compact to mid-?size$/i,
     premiumTierLabel: /^truck ?\/ ?luxury ?\/ ?performance$/i,
+}
+// Schedule wording from the version that also offered "Request a day"
+const RETIRED_SCHEDULE_TEXT: Record<string, RegExp> = {
+    subtitle: /request a day/i,
+    noSlots: /request a day/i,
+    loadError: /request a day/i,
 }
 const RETIRED_DONE_SUMMARY: Record<string, RegExp> = {
     label: /estimated total/i,
@@ -206,7 +215,7 @@ async function shrinkPhotoBlob(file: File): Promise<Blob | null> {
 // One URL decides where open times come from and where bookings go:
 //  • https://<project>.supabase.co  → Supabase (database functions get_availability / create_booking)
 //  • any other https URL            → your own server: GET {url}/availability, POST {url}/bookings
-//  • empty                          → not connected (sample times on the canvas only)
+//  • empty                          → not connected (start times from the panel's hours)
 // The key is a PUBLIC key (Supabase "publishable"/anon key). Never paste a secret/service key here.
 // ─────────────────────────────────────────────────────────────
 type Conn = { kind: "none" | "supabase" | "http"; base: string; key: string }
@@ -271,13 +280,12 @@ async function fetchJson(url: string, init: RequestInit, ms = 15000) {
 // ─────────────────────────────────────────────────────────────
 // Scheduling: dates and times are shown in the business's time zone, wherever the visitor is.
 // ─────────────────────────────────────────────────────────────
-type WindowId = "morning" | "afternoon" | "evening" | "any"
+type PartId = "morning" | "afternoon"
 type SlotT = { start: string; end?: string }
 type DayT = {
     date: string // YYYY-MM-DD in the business time zone
-    status: "open" | "full" | "closed" | "unknown"
+    status: "open" | "full" | "closed"
     slots: SlotT[]
-    windows: { morning: number; afternoon: number; evening: number }
 }
 type AvailT = {
     key: string
@@ -285,7 +293,6 @@ type AvailT = {
     days: DayT[]
     at: number
 }
-const WINDOW_IDS: WindowId[] = ["morning", "afternoon", "evening", "any"]
 
 function safeTz(tz: string) {
     try {
@@ -373,79 +380,60 @@ function minutesOfDay(iso: string, tz: string) {
 }
 
 /**
- * Sample schedule, used on the Framer canvas, in the CRM before it's connected, and on the
- * site only if "Sample Times" is on. Matches the starting hours in supabase/migrations
- * (Mon–Sat 8 AM–8 PM, two crews, hourly starts, 2 hours' notice).
+ * Start times from the panel's hours (Scheduling group). Used until a backend is connected,
+ * and as a fallback if live openings can't be loaded. Only open/closed is known here: the
+ * backend is what knows about other bookings and crews.
  */
-const DEMO_SCHEDULE = {
-    hours: [null, [480, 1200], [480, 1200], [480, 1200], [480, 1200], [480, 1200], [480, 1200]] as (number[] | null)[],
-    interval: 60,
-    crews: 2,
-    noticeMinutes: 120,
-    standardMinutes: 90,
-    premiumMinutes: 120,
-    fogMinutes: 30,
-    morningEnds: 720,
-    eveningStarts: 1020,
+type HoursT = {
+    days: boolean[] // Sunday … Saturday
+    first: number // first start, minutes after midnight
+    last: number // last start
+    interval: number
+    noticeMinutes: number
 }
-function hashStr(s: string) {
-    let h = 2166136261
-    for (let i = 0; i < s.length; i++) {
-        h ^= s.charCodeAt(i)
-        h = Math.imul(h, 16777619)
+// Job lengths, for the end time shown with a slot (the backend has the real settings)
+const JOB_MINUTES = { standard: 90, premium: 120, fog: 30 }
+const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+function hoursFrom(sc: any): HoursT {
+    const od = sc.openDays || {}
+    const num = (v: any, d: number) => (isFinite(Number(v)) ? Number(v) : d)
+    const first = num(sc.firstStart, 540)
+    return {
+        days: WEEKDAY_KEYS.map((k) => od[k] !== undefined ? !!od[k] : k !== "sun"),
+        first,
+        last: Math.max(first, num(sc.lastStart, 960)),
+        interval: Math.max(15, num(sc.interval, 60)),
+        noticeMinutes: Math.max(0, num(sc.noticeHours, 2)) * 60,
     }
-    return h >>> 0
 }
-function windowOf(min: number): Exclude<WindowId, "any"> {
-    if (min < DEMO_SCHEDULE.morningEnds) return "morning"
-    if (min >= DEMO_SCHEDULE.eveningStarts) return "evening"
-    return "afternoon"
+function partOf(min: number): PartId {
+    return min < 720 ? "morning" : "afternoon"
 }
-function demoDays(
+function hoursDays(
     from: string,
     count: number,
     premium: boolean,
     fog: boolean,
     tz: string,
-    withSlots: boolean
+    H: HoursT
 ): DayT[] {
-    const D = DEMO_SCHEDULE
     const dur =
-        (premium ? D.premiumMinutes : D.standardMinutes) + (fog ? D.fogMinutes : 0)
-    const earliest = Date.now() + D.noticeMinutes * 60000
+        (premium ? JOB_MINUTES.premium : JOB_MINUTES.standard) + (fog ? JOB_MINUTES.fog : 0)
+    const earliest = Date.now() + H.noticeMinutes * 60000
     const out: DayT[] = []
     for (let i = 0; i < count; i++) {
         const date = addDays(from, i)
-        const hours = D.hours[weekdayOf(date)]
-        const day: DayT = {
-            date,
-            status: "closed",
-            slots: [],
-            windows: { morning: 0, afternoon: 0, evening: 0 },
-        }
-        if (hours) {
-            let candidates = 0
-            const busyDay = hashStr(date) % 9 === 4 // now and then a fully booked day
-            for (let m = hours[0]; m + dur <= hours[1]; m += D.interval) {
+        const day: DayT = { date, status: "closed", slots: [] }
+        if (H.days[weekdayOf(date)]) {
+            for (let m = H.first; m <= H.last; m += H.interval) {
                 const start = zonedToUtc(date, m, tz)
                 if (start < earliest) continue
-                candidates++
-                const h = hashStr(date + ":" + m) % 10
-                const taken = busyDay ? D.crews : h < 3 ? 2 : h < 6 ? 1 : 0
-                if (taken >= D.crews) continue
-                day.windows[windowOf(m)]++
                 day.slots.push({
                     start: new Date(start).toISOString(),
                     end: new Date(start + dur * 60000).toISOString(),
                 })
             }
-            day.status = !candidates ? "closed" : day.slots.length ? "open" : "full"
-            if (!withSlots && candidates) {
-                // Not connected: only open/closed is known, so every window can be requested.
-                day.status = "unknown"
-                day.slots = []
-                day.windows = { morning: 1, afternoon: 1, evening: 1 }
-            }
+            if (day.slots.length) day.status = "open"
         }
         out.push(day)
     }
@@ -465,22 +453,12 @@ function normalizeDays(body: any, from: string, count: number): DayT[] {
                   .filter((x: any) => x && typeof x.start === "string" && !isNaN(Date.parse(x.start)))
                   .map((x: any) => ({ start: x.start, end: x.end }))
             : []
-        const w = d?.windows || {}
         const status = ["open", "full", "closed"].includes(d?.status)
             ? d.status
             : slots.length
               ? "open"
               : "closed"
-        out.push({
-            date,
-            status,
-            slots,
-            windows: {
-                morning: Number(w.morning) || 0,
-                afternoon: Number(w.afternoon) || 0,
-                evening: Number(w.evening) || 0,
-            },
-        })
+        out.push({ date, status: slots.length ? status : status === "open" ? "full" : status, slots })
     }
     return out
 }
@@ -702,10 +680,8 @@ const BLANK = {
     email: "",
     address: "",
     contactMethod: "", // "text" | "call" | "email"
-    schedMode: "", // "slot" (book an open time) | "request" (request a day); "" = default
     date: "", // YYYY-MM-DD in the business time zone
     slot: "", // ISO start of the picked time
-    window: "", // morning | afternoon | evening | any (request a day)
     tried1: false,
     tried4: false, // schedule step
     tried5: false, // contact step
@@ -773,7 +749,7 @@ export default function RegenQuoteForm(props: any) {
     )
     const sc = { ...DEFAULT_SCHEDULING, ...(scheduling || {}) }
     const tz = safeTz(sc.timezone)
-    const st = { ...DEFAULT_SCHEDULE_TEXT, ...(scheduleText || {}) }
+    const st = withoutRetired(DEFAULT_SCHEDULE_TEXT, scheduleText, RETIRED_SCHEDULE_TEXT)
     const c = { ...DEFAULT_COLORS, ...(colors || {}), ...(borderColors || {}) }
     const r = { ...DEFAULT_MOBILE, ...(mobile || {}) }
     // Measure the form's own width so it adapts wherever it's placed (any breakpoint, any container)
@@ -912,7 +888,7 @@ export default function RegenQuoteForm(props: any) {
             .replace(/\{total\}/g, `$${total}`)
             .replace(/\{base\}/g, `$${base}`)
             .replace(/\{vehicle\}/g, vehicleLabel || "vehicle")
-            .replace(/\{when\}/g, doneWhenRef.current || "your requested day")
+            .replace(/\{when\}/g, doneWhenRef.current || "your chosen time")
             .replace(/\{contact\}/g, contactVerbRef.current || "contact")
     const tierLabel =
         tier === "premium" ? t.premiumTierLabel : t.standardTierLabel
@@ -978,11 +954,11 @@ export default function RegenQuoteForm(props: any) {
     const showDone = onCanvas ? pickedStep === "done" : done
 
     // ── scheduling (step 4) ──
-    // Live times need a connected CRM. Without one, the canvas (and the CRM's own preview)
-    // shows sample times; the live site only offers "Request a day" unless Sample Times is on.
+    // Live times need a connected backend. Until then, start times come from the panel's hours.
     const daysAhead = Math.max(3, Math.min(60, Math.round(Number(sc.daysAhead) || 21)))
     const fog = s.service === "headfog"
-    const sampleTimes = onCanvas || !!sc.sampleTimes
+    const hours = hoursFrom(sc)
+    const hoursKey = `${hours.days.join("")}|${hours.first}|${hours.last}|${hours.interval}|${hours.noticeMinutes}`
     const liveTimes = conn.kind !== "none"
     const availKey = `${conn.kind}|${conn.base}|${tier}|${fog ? 1 : 0}|${daysAhead}|${tz}`
     const [availState, setAvail] = React.useState<AvailT>({
@@ -994,17 +970,9 @@ export default function RegenQuoteForm(props: any) {
     const [availNonce, setAvailNonce] = React.useState(0)
     const availReq = React.useRef("")
     const today = todayInTz(tz)
-    const offlineDays = React.useMemo(
-        () =>
-            demoDays(today, daysAhead, tier === "premium", fog, tz, sampleTimes),
-        [today, daysAhead, tier, fog, tz, sampleTimes]
-    )
-    const requestOnlyDays = React.useMemo(
-        () =>
-            sampleTimes
-                ? demoDays(today, daysAhead, tier === "premium", fog, tz, false)
-                : offlineDays,
-        [offlineDays, sampleTimes]
+    const hourDays = React.useMemo(
+        () => hoursDays(today, daysAhead, tier === "premium", fog, tz, hours),
+        [today, daysAhead, tier, fog, tz, hoursKey]
     )
     const liveMode = liveTimes && !onCanvas
     React.useEffect(() => {
@@ -1044,10 +1012,9 @@ export default function RegenQuoteForm(props: any) {
     // While a refresh runs, the last good list stays on screen.
     const haveLive =
         liveMode && availState.key === availKey && availState.days.length > 0
+    // Not connected (or live openings failed to load): times come from the panel's hours.
     const schedState: AvailT["state"] = !liveMode
-        ? sampleTimes
-            ? "ready"
-            : "offline"
+        ? "offline"
         : haveLive
           ? "ready"
           : availState.key === availKey && availState.state === "error"
@@ -1055,62 +1022,24 @@ export default function RegenQuoteForm(props: any) {
             : "loading"
     const days: DayT[] = haveLive
         ? availState.days
-        : schedState === "error"
-          ? requestOnlyDays
-          : schedState === "loading"
-            ? []
-            : offlineDays
-    const canPickTimes = schedState === "ready" && sc.allowPick !== false
-    const canRequest = sc.allowRequest !== false || !canPickTimes
-    const defaultMode = canPickTimes && sc.defaultMode !== "request" ? "slot" : "request"
-    const mode: "slot" | "request" =
-        s.schedMode === "slot" && canPickTimes
-            ? "slot"
-            : s.schedMode === "request" && canRequest
-              ? "request"
-              : defaultMode
-    const dayUsable = (d: DayT) =>
-        mode === "slot"
-            ? d.status === "open"
-            : d.status === "open" || d.status === "unknown"
+        : schedState === "loading"
+          ? []
+          : hourDays
+    const dayUsable = (d: DayT) => d.status === "open"
     const firstUsable = days.find(dayUsable)
     const selDay =
         days.find((d) => d.date === s.date && dayUsable(d)) || firstUsable
     const daySlots = selDay ? selDay.slots : []
     // On the canvas, show something picked so the selected style can be designed.
     const pickedSlot = s.slot || (onCanvas ? daySlots[0]?.start || "" : "")
-    const pickedWindow = s.window || (onCanvas ? "morning" : "")
-    const slotOk =
-        mode === "slot" &&
-        !!pickedSlot &&
-        daySlots.some((x) => x.start === pickedSlot)
-    const windowOpen = (w: WindowId) =>
-        !!selDay &&
-        (w === "any"
-            ? selDay.windows.morning + selDay.windows.afternoon + selDay.windows.evening > 0
-            : selDay.windows[w] > 0)
-    const windowOk =
-        mode === "request" &&
-        !!selDay &&
-        WINDOW_IDS.includes(pickedWindow) &&
-        windowOpen(pickedWindow)
-    const step4ok = slotOk || windowOk
-    const windowLabel = (w: string) =>
-        (
-            {
-                morning: st.morning,
-                afternoon: st.afternoon,
-                evening: st.evening,
-                any: st.anyTime,
-            } as any
-        )[w] || ""
+    const slotOk = !!pickedSlot && daySlots.some((x) => x.start === pickedSlot)
+    const step4ok = slotOk
+    const partLabel = (w: PartId) => (w === "morning" ? st.morning : st.afternoon)
     const whenText = !selDay
         ? ""
         : slotOk
           ? `${dateParts(selDay.date).long} ${st.atWord} ${timeLabel(pickedSlot, tz)}`
-          : windowOk
-            ? `${dateParts(selDay.date).long}, ${windowLabel(pickedWindow).toLowerCase()}`
-            : dateParts(selDay.date).long
+          : dateParts(selDay.date).long
     const [scheduleNotice, setScheduleNotice] = React.useState("")
 
     const canNext =
@@ -1283,10 +1212,8 @@ export default function RegenQuoteForm(props: any) {
             // Remember exactly what was shown as picked (the first open day may have been implied)
             setS((prev: any) => ({
                 ...prev,
-                schedMode: mode,
                 date: selDay ? selDay.date : prev.date,
-                slot: mode === "slot" ? pickedSlot : "",
-                window: mode === "request" ? pickedWindow : "",
+                slot: pickedSlot,
                 step: STEPS,
                 tried4: false,
             }))
@@ -1420,10 +1347,8 @@ export default function RegenQuoteForm(props: any) {
             conditionLabel,
             priceCents: Math.round(total * 100),
             schedule: {
-                mode,
-                slotStart: mode === "slot" ? s.slot : null,
+                slotStart: s.slot,
                 date: selDay ? selDay.date : s.date,
-                window: mode === "request" ? s.window : null,
                 timezone: tz,
                 label: whenText,
             },
@@ -1451,15 +1376,15 @@ export default function RegenQuoteForm(props: any) {
             address: clean(s.address),
             preferredContact: contactLabel,
             appointment: whenText,
-            appointmentType: mode === "slot" ? st.pickMode : st.requestMode,
-            slotStart: mode === "slot" ? s.slot : "",
-            requestedDate: mode === "request" && selDay ? selDay.date : "",
-            requestedWindow: mode === "request" ? windowLabel(s.window) : "",
+            appointmentStatus: conn.kind === "none" ? "To confirm" : "Booked",
+            slotStart: s.slot,
+            appointmentDate: selDay ? selDay.date : s.date,
             requestId: requestIdRef.current,
             source: booking.source,
-            _subject: `New ${mode === "slot" ? "booking" : "request"}: ${vehicleLabel} ($${total}), ${whenText}`,
+            _subject: `New booking: ${vehicleLabel} ($${total}), ${whenText}`,
         }
-        const fallbackStatus = mode === "slot" ? "scheduled" : "requested"
+        // No backend: the customer's chosen time is sent on, to be confirmed by hand.
+        const fallbackStatus = "requested"
         try {
             // A bot filled the hidden field: act as if it went through, send nothing.
             if (trapRef.current && trapRef.current.value) {
@@ -2043,7 +1968,7 @@ export default function RegenQuoteForm(props: any) {
     const buttonLabel = sending
         ? "Sending…"
         : step === STEPS
-          ? mode === "slot"
+          ? conn.kind !== "none"
               ? st.bookLabel
               : t.submitLabel
           : t.continueLabel
@@ -2053,9 +1978,7 @@ export default function RegenQuoteForm(props: any) {
         : canNext
           ? buttonLabel
           : step === 4
-            ? mode === "slot"
-                ? st.selectTimeLabel
-                : st.selectDayLabel
+            ? st.selectTimeLabel
             : t.selectOptionLabel
 
     // ── schedule step pieces ──
@@ -2084,43 +2007,21 @@ export default function RegenQuoteForm(props: any) {
             behavior: "smooth",
         })
     }
-    const showModeToggle = canPickTimes && canRequest
     const tileW = compact ? 58 : 66
     const statusText = (d: DayT) =>
         d.status === "closed"
             ? st.closedWord
             : d.status === "full"
               ? st.fullWord
-              : d.status === "unknown"
-                ? st.availableWord
-                : mode === "slot"
-                  ? `${d.slots.length} ${st.openWord}`
-                  : st.availableWord
-    const slotGroups = (["morning", "afternoon", "evening"] as const).map(
-        (id) => ({
-            id,
-            slots: daySlots.filter(
-                (x) => windowOf(minutesOfDay(x.start, tz)) === id
-            ),
-        })
-    )
-    const windowHint = (w: WindowId) =>
-        (
-            {
-                morning: st.morningHint,
-                afternoon: st.afternoonHint,
-                evening: st.eveningHint,
-                any: st.anyHint,
-            } as any
-        )[w]
+              : `${d.slots.length} ${st.openWord}`
+    const slotGroups = (["morning", "afternoon"] as const).map((id) => ({
+        id,
+        slots: daySlots.filter((x) => partOf(minutesOfDay(x.start, tz)) === id),
+    }))
     const schedNote =
         scheduleNotice ||
         (schedState === "error" ? st.loadError : "") ||
-        (s.tried4 && !step4ok
-            ? mode === "slot"
-                ? st.selectTimeLabel
-                : st.selectDayLabel
-            : "")
+        (s.tried4 && !step4ok ? st.selectTimeLabel : "")
     const squareBtn: React.CSSProperties = {
         width: 32,
         height: 32,
@@ -2162,8 +2063,6 @@ export default function RegenQuoteForm(props: any) {
     const doneBooked = result
         ? result.status === "scheduled"
         : showDone && onCanvas
-          ? mode === "slot"
-          : false
     const contactVerb =
         ({ text: "text", call: "call", email: "email" } as any)[
             s.contactMethod
@@ -2593,127 +2492,6 @@ export default function RegenQuoteForm(props: any) {
                             aria-hidden={step !== 4}
                         >
                             {stepHeader(4, z.optionGap)}
-                            {showModeToggle ? (
-                                <div
-                                    role="group"
-                                    aria-label={st.title}
-                                    style={{
-                                        display: "grid",
-                                        gridTemplateColumns:
-                                            "repeat(2, minmax(0, 1fr))",
-                                        gap: compact ? 8 : 10,
-                                    }}
-                                >
-                                    {(
-                                        [
-                                            ["slot", st.pickMode, st.pickModeHint, ICON.clock],
-                                            ["request", st.requestMode, st.requestModeHint, ICON.calendar],
-                                        ] as const
-                                    ).map(([id, label, hint, icon]) => {
-                                        const sel = mode === id
-                                        return (
-                                            <button
-                                                key={id}
-                                                type="button"
-                                                aria-pressed={sel}
-                                                onClick={() =>
-                                                    set({
-                                                        schedMode: id,
-                                                        tried4: false,
-                                                    })
-                                                }
-                                                style={{
-                                                    minHeight: compact ? 56 : 64,
-                                                    padding: compact
-                                                        ? "10px 10px"
-                                                        : "12px 14px",
-                                                    boxSizing: "border-box",
-                                                    margin: 0,
-                                                    borderRadius: z.radius,
-                                                    border: `${z.optionBorderWidth}px solid ${sel ? c.optionSelectedBorder : c.optionBorder}`,
-                                                    background: sel
-                                                        ? c.selectedBg
-                                                        : c.optionBg,
-                                                    boxShadow: sel
-                                                        ? `0 0 22px ${c.glow}`
-                                                        : "none",
-                                                    color: c.text,
-                                                    textAlign: "left",
-                                                    cursor: "pointer",
-                                                    display: "flex",
-                                                    alignItems: "center",
-                                                    gap: compact ? 8 : 12,
-                                                    font: "inherit",
-                                                    minWidth: 0,
-                                                }}
-                                            >
-                                                <span
-                                                    style={{
-                                                        display: tiny ? "none" : "flex",
-                                                        width: compact ? 30 : 36,
-                                                        height: compact ? 30 : 36,
-                                                        flex: `0 0 ${compact ? 30 : 36}px`,
-                                                        boxSizing: "border-box",
-                                                        borderRadius: z.radius,
-                                                        background: sel
-                                                            ? c.accent
-                                                            : "transparent",
-                                                        border: sel
-                                                            ? "none"
-                                                            : `1px solid ${c.iconBoxBorder}`,
-                                                        alignItems: "center",
-                                                        justifyContent: "center",
-                                                    }}
-                                                >
-                                                    <Icon
-                                                        d={icon}
-                                                        size={compact ? 16 : 18}
-                                                        color={
-                                                            sel
-                                                                ? c.onAccent
-                                                                : c.accent
-                                                        }
-                                                    />
-                                                </span>
-                                                <span
-                                                    style={{
-                                                        display: "flex",
-                                                        flexDirection: "column",
-                                                        gap: 2,
-                                                        minWidth: 0,
-                                                    }}
-                                                >
-                                                    <span
-                                                        style={{
-                                                            ...fOptTitle,
-                                                            fontSize: `${Math.round(parseFloat(String((fOptTitle as any).fontSize)) * (compact ? 0.88 : 0.94))}px`,
-                                                            textTransform:
-                                                                tt("optionTitles"),
-                                                            color: c.text,
-                                                        }}
-                                                    >
-                                                        {label}
-                                                    </span>
-                                                    <span
-                                                        style={{
-                                                            ...fOptHint,
-                                                            fontSize: `${Math.round(parseFloat(String((fOptHint as any).fontSize)) * 0.92)}px`,
-                                                            textTransform:
-                                                                tt("optionHints"),
-                                                            color: sel
-                                                                ? c.textSoft
-                                                                : c.muted,
-                                                        }}
-                                                    >
-                                                        {hint}
-                                                    </span>
-                                                </span>
-                                            </button>
-                                        )
-                                    })}
-                                </div>
-                            ) : null}
-
                             {/* Date strip */}
                             <div
                                 style={{
@@ -2844,8 +2622,7 @@ export default function RegenQuoteForm(props: any) {
                                                               whiteSpace: "nowrap",
                                                               color: sel
                                                                   ? c.onAccent
-                                                                  : d.status === "open" ||
-                                                                      d.status === "unknown"
+                                                                  : d.status === "open"
                                                                     ? c.accent
                                                                     : c.disabledText,
                                                           }}
@@ -2873,9 +2650,8 @@ export default function RegenQuoteForm(props: any) {
                                 </div>
                             </div>
 
-                            {/* Times (pick a time) or parts of the day (request a day) */}
-                            {mode === "slot" ? (
-                                <div
+                            {/* Start times for the chosen day */}
+                            <div
                                     style={{
                                         display: "flex",
                                         flexDirection: "column",
@@ -2914,7 +2690,7 @@ export default function RegenQuoteForm(props: any) {
                                                             color: c.muted,
                                                         }}
                                                     >
-                                                        {windowLabel(g.id)}
+                                                        {partLabel(g.id)}
                                                     </span>
                                                     <div
                                                         style={{
@@ -2961,77 +2737,6 @@ export default function RegenQuoteForm(props: any) {
                                         )
                                     )}
                                 </div>
-                            ) : (
-                                <div
-                                    style={{
-                                        display: "grid",
-                                        gridTemplateColumns:
-                                            "repeat(2, minmax(0, 1fr))",
-                                        gap: compact ? 8 : 10,
-                                    }}
-                                >
-                                    {WINDOW_IDS.map((w) => {
-                                        const open =
-                                            schedState !== "loading" && windowOpen(w)
-                                        const sel =
-                                            windowOk && pickedWindow === w
-                                        return (
-                                            <button
-                                                key={w}
-                                                type="button"
-                                                aria-pressed={sel}
-                                                disabled={!open}
-                                                onClick={() =>
-                                                    set({
-                                                        window: w,
-                                                        date: selDay
-                                                            ? selDay.date
-                                                            : s.date,
-                                                        tried4: false,
-                                                    })
-                                                }
-                                                style={pickBtn(sel, open, {
-                                                    minHeight: compact ? 58 : 64,
-                                                    padding: compact
-                                                        ? "10px 12px"
-                                                        : "12px 16px",
-                                                    textAlign: "left",
-                                                    display: "flex",
-                                                    flexDirection: "column",
-                                                    justifyContent: "center",
-                                                    gap: 3,
-                                                    minWidth: 0,
-                                                })}
-                                            >
-                                                <span
-                                                    style={{
-                                                        ...fOptTitle,
-                                                        fontSize: `${Math.round(parseFloat(String((fOptTitle as any).fontSize)) * 0.94)}px`,
-                                                        textTransform:
-                                                            tt("optionTitles"),
-                                                    }}
-                                                >
-                                                    {windowLabel(w)}
-                                                </span>
-                                                <span
-                                                    style={{
-                                                        ...fOptHint,
-                                                        fontSize: `${Math.round(parseFloat(String((fOptHint as any).fontSize)) * 0.92)}px`,
-                                                        textTransform:
-                                                            tt("optionHints"),
-                                                        opacity: sel ? 0.85 : 1,
-                                                        color: sel
-                                                            ? c.onAccent
-                                                            : c.muted,
-                                                    }}
-                                                >
-                                                    {open ? windowHint(w) : st.fullWord}
-                                                </span>
-                                            </button>
-                                        )
-                                    })}
-                                </div>
-                            )}
 
                             {/* What's picked */}
                             {step4ok && whenText ? (
@@ -3068,9 +2773,7 @@ export default function RegenQuoteForm(props: any) {
                                                 color: c.muted,
                                             }}
                                         >
-                                            {mode === "slot"
-                                                ? st.pickedTimeCaption
-                                                : st.pickedDayCaption}
+                                            {st.pickedTimeCaption}
                                         </span>
                                         <span
                                             style={{
@@ -3123,18 +2826,6 @@ export default function RegenQuoteForm(props: any) {
                                     </button>
                                 ) : null}
                             </p>
-                            {mode === "request" && st.requestNote ? (
-                                <p
-                                    style={{
-                                        ...fNote,
-                                        margin: 0,
-                                        textTransform: tt("notes"),
-                                        color: c.muted,
-                                    }}
-                                >
-                                    {st.requestNote}
-                                </p>
-                            ) : null}
                         </div>
 
                         {/* STEP 5: contact */}
@@ -3268,7 +2959,6 @@ export default function RegenQuoteForm(props: any) {
                                                 }
                                                 style={{
                                                     ...fInput,
-                                                    fontWeight: 600,
                                                     textTransform: "none",
                                                     height: z.inputHeight,
                                                     minWidth: 0,
@@ -4123,7 +3813,7 @@ const DEFAULT_TEXT = {
     finePrint:
         "Your price is set by your vehicle, not lens condition. Texts are about your appointment only. Reply STOP to opt out.",
     doneTitle: "Request received",
-    doneMessage: "We'll {contact} you shortly to confirm a time on {when}.",
+    doneMessage: "We'll {contact} you shortly to confirm your appointment on {when}.",
     sendErrorMessage:
         "Something went wrong sending your request. Please call or text (760) 333-7716.",
 }
@@ -4182,50 +3872,45 @@ const DEFAULT_CASE = {
 }
 const DEFAULT_SCHEDULE_TEXT = {
     title: "Schedule",
-    subtitle:
-        "Book an open time now, or request a day and we'll confirm a time with you.",
-    pickMode: "Pick a time",
-    pickModeHint: "Book an open slot",
-    requestMode: "Request a day",
-    requestModeHint: "We'll confirm a time",
+    subtitle: "Pick the day and the time you'd like us to start.",
     openWord: "open",
-    availableWord: "Open",
     fullWord: "Full",
     closedWord: "Closed",
     morning: "Morning",
     afternoon: "Afternoon",
-    evening: "Evening",
-    anyTime: "Any time",
-    morningHint: "8 AM to noon",
-    afternoonHint: "Noon to 5 PM",
-    eveningHint: "5 PM to 8 PM",
-    anyHint: "Whatever fits best",
     atWord: "at",
     pickedTimeCaption: "Your appointment",
-    pickedDayCaption: "Your requested day",
-    selectTimeLabel: "Pick a time",
-    selectDayLabel: "Pick a day and time of day",
+    selectTimeLabel: "Pick a day and time",
     bookLabel: "Book appointment",
-    noSlots: "No open times this day. Try another day, or request a day instead.",
+    noSlots: "No open times this day. Please pick another day.",
     loading: "Loading open times…",
-    loadError: "Couldn't load open times. You can still request a day.",
+    loadError: "Couldn't check live openings. Pick a time and we'll confirm it with you.",
     retryLabel: "Try again",
     slotTaken: "That time was just booked by someone else. Please pick another.",
-    requestNote:
-        "A request isn't a confirmed time yet. We'll reach out to lock one in.",
     earlierLabel: "Earlier days",
     laterLabel: "Later days",
     doneBookedTitle: "You're booked",
     doneBookedMessage:
         "We'll {contact} you before your appointment to confirm the details.",
 }
+// Start times offered until a backend is connected (after that, its hours decide).
+// Calls can come in 9 to 6, but the last appointment starts at 4 PM.
 const DEFAULT_SCHEDULING = {
     timezone: "America/Los_Angeles",
     daysAhead: 21,
-    defaultMode: "slot",
-    allowPick: true,
-    allowRequest: true,
-    sampleTimes: false,
+    openDays: {
+        sun: false,
+        mon: true,
+        tue: true,
+        wed: true,
+        thu: true,
+        fri: true,
+        sat: true,
+    },
+    firstStart: 540,
+    lastStart: 960,
+    interval: 60,
+    noticeHours: 2,
 }
 const DEFAULT_CRM = {
     url: "",
@@ -4417,6 +4102,21 @@ const objOf = (
             str(titles[k], defaults[k], area.includes(k)),
         ])
     )
+
+const START_TIMES = Array.from({ length: 29 }, (_, i) => 360 + i * 30) // 6:00 AM … 8:00 PM
+function startTimeControl(title: string, def: number, description?: string) {
+    return {
+        type: ControlType.Enum,
+        title,
+        options: START_TIMES.map(String),
+        optionTitles: START_TIMES.map((m) => {
+            const h = Math.floor(m / 60), mm = m % 60
+            return `${((h + 11) % 12) + 1}:${String(mm).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`
+        }),
+        defaultValue: String(def),
+        ...(description ? { description } : {}),
+    }
+}
 
 addPropertyControls(RegenQuoteForm, {
     // Canvas preview (only affects the Framer canvas; the live site always starts at step 1)
@@ -5279,11 +4979,11 @@ addPropertyControls(RegenQuoteForm, {
                 premiumTierLabel: "Premium Tier",
                 totalLabel: "Total Label",
                 continueLabel: "Continue",
-                submitLabel: "Submit (Request)",
+                submitLabel: "Submit (Not Connected)",
                 selectOptionLabel: "Disabled Button",
                 finePrint: "Fine Print",
-                doneTitle: "Done Title (Request)",
-                doneMessage: "Done Message (Request)",
+                doneTitle: "Done Title (To Confirm)",
+                doneMessage: "Done Message (To Confirm)",
                 sendErrorMessage: "Send Error",
             },
             [
@@ -5302,60 +5002,39 @@ addPropertyControls(RegenQuoteForm, {
         type: ControlType.Object,
         title: "Schedule Text",
         description:
-            "Step 4. In done messages, {when} is the picked time or day and {contact} is text / call / email.",
+            "Step 4. In done messages, {when} is the picked day and time and {contact} is text / call / email.",
         controls: objOf(
             DEFAULT_SCHEDULE_TEXT,
             {
                 title: "Step 4 Title",
                 subtitle: "Step 4 Subtitle",
-                pickMode: "Pick Mode",
-                pickModeHint: "Pick Mode Hint",
-                requestMode: "Request Mode",
-                requestModeHint: "Request Mode Hint",
                 openWord: '"open" (3 open)',
-                availableWord: "Open Day",
                 fullWord: "Full",
                 closedWord: "Closed",
                 morning: "Morning",
                 afternoon: "Afternoon",
-                evening: "Evening",
-                anyTime: "Any Time",
-                morningHint: "Morning Hint",
-                afternoonHint: "Afternoon Hint",
-                eveningHint: "Evening Hint",
-                anyHint: "Any Time Hint",
                 atWord: '"at"',
                 pickedTimeCaption: "Picked Time Caption",
-                pickedDayCaption: "Picked Day Caption",
                 selectTimeLabel: "Button: No Time",
-                selectDayLabel: "Button: No Day",
                 bookLabel: "Submit (Booked)",
                 noSlots: "No Times",
                 loading: "Loading",
                 loadError: "Load Error",
                 retryLabel: "Retry",
                 slotTaken: "Time Taken",
-                requestNote: "Request Note",
                 earlierLabel: "Earlier (screen readers)",
                 laterLabel: "Later (screen readers)",
                 doneBookedTitle: "Done Title (Booked)",
                 doneBookedMessage: "Done Message (Booked)",
             },
-            [
-                "subtitle",
-                "noSlots",
-                "loadError",
-                "slotTaken",
-                "requestNote",
-                "doneBookedMessage",
-            ]
+            ["subtitle", "noSlots", "loadError", "slotTaken", "doneBookedMessage"]
         ),
     },
     scheduling: {
         type: ControlType.Object,
         title: "Scheduling",
         description:
-            "Open hours, crews, blackout days and bookings come from the CRM. These only set what the form shows.",
+            "Start times offered until the CRM is connected. Once it is, its hours, days off, bookings and crews decide.",
         controls: {
             timezone: {
                 type: ControlType.String,
@@ -5372,30 +5051,43 @@ addPropertyControls(RegenQuoteForm, {
                 step: 1,
                 displayStepper: true,
             },
-            defaultMode: {
+            openDays: {
+                type: ControlType.Object,
+                title: "Open Days",
+                controls: Object.fromEntries(
+                    WEEKDAY_KEYS.map((k, i) => [
+                        k,
+                        {
+                            type: ControlType.Boolean,
+                            title: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][i],
+                            defaultValue: (DEFAULT_SCHEDULING.openDays as any)[k],
+                        },
+                    ])
+                ),
+            },
+            firstStart: startTimeControl("First Start", DEFAULT_SCHEDULING.firstStart),
+            lastStart: startTimeControl(
+                "Last Start",
+                DEFAULT_SCHEDULING.lastStart,
+                "The latest time an appointment can start."
+            ),
+            interval: {
                 type: ControlType.Enum,
-                title: "Starts On",
-                options: ["slot", "request"],
-                optionTitles: ["Pick a time", "Request a day"],
-                defaultValue: DEFAULT_SCHEDULING.defaultMode,
+                title: "Every",
+                options: ["30", "60", "90", "120"],
+                optionTitles: ["30 min", "1 hour", "90 min", "2 hours"],
+                defaultValue: String(DEFAULT_SCHEDULING.interval),
             },
-            allowPick: {
-                type: ControlType.Boolean,
-                title: "Pick a Time",
-                defaultValue: true,
-                description: "Needs a connected CRM.",
-            },
-            allowRequest: {
-                type: ControlType.Boolean,
-                title: "Request a Day",
-                defaultValue: true,
-            },
-            sampleTimes: {
-                type: ControlType.Boolean,
-                title: "Sample Times",
-                defaultValue: false,
-                description:
-                    "Testing only: shows made-up open times when no CRM is connected. Leave off on the live site, or visitors could book times that aren't real. The canvas always shows samples.",
+            noticeHours: {
+                type: ControlType.Number,
+                title: "Notice",
+                defaultValue: DEFAULT_SCHEDULING.noticeHours,
+                min: 0,
+                max: 72,
+                step: 1,
+                unit: " h",
+                displayStepper: true,
+                description: "No start times sooner than this.",
             },
         },
     },

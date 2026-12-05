@@ -2,12 +2,12 @@
 -- Regen Light: online booking (website form + CRM "+" button)
 --
 -- What this adds
---   • Settings: open hours, crews (how many jobs can run at once), slot spacing, notice,
---     job lengths and prices, blackout days.
---   • Customers, vehicles and appointments (booked times and requested days).
+--   • Settings: the window appointments may start in, crews (how many jobs can run at once),
+--     slot spacing, notice, job lengths and prices, blackout days.
+--   • Customers, vehicles and appointments (each with the day and time it starts).
 --   • Three functions the public form may call, and nothing else:
 --       get_availability   open times per day, from hours, blackouts, bookings and crews
---       create_booking     validates and saves a booking or a day request (no double booking)
+--       create_booking     validates and saves a booking at a free start time (no double booking)
 --       attach_booking_photo  links the optional headlight photo after it's uploaded
 --   • A private storage bucket for those photos.
 --
@@ -35,19 +35,19 @@ create table public.business_settings (
   standard_price_cents int not null default 14900 check (standard_price_cents >= 0),
   premium_price_cents int not null default 26900 check (premium_price_cents >= 0),
   fog_price_cents int not null default 3000 check (fog_price_cents >= 0),
-  morning_ends time not null default '12:00', -- times before this are "morning"
-  evening_starts time not null default '17:00', -- times from this are "evening"
   updated_at timestamptz not null default now()
 );
 comment on table public.business_settings is
-  'One row. Hours live in business_hours; days off in blackout_dates.';
+  'One row. Start windows live in business_hours; days off in blackout_dates.';
 
--- A weekday without a row is closed. 0 = Sunday … 6 = Saturday (Postgres extract(dow)).
+-- When appointments may START on each weekday (not phone hours: a job that starts at the
+-- last start time may run past it). A weekday without a row takes no appointments.
+-- 0 = Sunday … 6 = Saturday (Postgres extract(dow)).
 create table public.business_hours (
   weekday smallint primary key check (weekday between 0 and 6),
-  opens time not null,
-  closes time not null,
-  check (closes > opens)
+  first_start time not null,
+  last_start time not null,
+  check (last_start >= first_start)
 );
 
 create table public.blackout_dates (
@@ -93,7 +93,7 @@ create table public.appointments (
   request_id uuid not null unique, -- sent by the form; a retried submit can't double book
   source text not null check (source in ('website', 'crm')),
   status text not null check (status in
-    ('requested', 'scheduled', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show')),
+    ('scheduled', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show')),
   customer_id uuid not null references public.customers (id),
   vehicle_id uuid not null references public.vehicles (id),
   service text not null check (service in ('head', 'headfog')),
@@ -101,9 +101,7 @@ create table public.appointments (
   price_cents int not null check (price_cents >= 0), -- from business_settings
   quoted_price_cents int, -- what the form showed the customer
   duration_minutes int not null check (duration_minutes between 15 and 900),
-  starts_at timestamptz, -- booked time (null for a day request)
-  requested_date date, -- day request
-  requested_window text check (requested_window in ('morning', 'afternoon', 'evening', 'any')),
+  starts_at timestamptz not null, -- the start time the customer picked
   -- what the customer typed, as typed (the customer row may hold older details)
   contact_name text not null,
   contact_phone text not null,
@@ -115,14 +113,10 @@ create table public.appointments (
   created_by uuid references auth.users (id),
   notes text,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  check (status not in ('scheduled', 'confirmed', 'in_progress', 'completed') or starts_at is not null),
-  check (starts_at is not null or requested_date is not null)
+  updated_at timestamptz not null default now()
 );
 create index appointments_active_starts_idx on public.appointments (starts_at)
   where status in ('scheduled', 'confirmed', 'in_progress');
-create index appointments_requested_idx on public.appointments (requested_date)
-  where status = 'requested';
 create index appointments_customer_idx on public.appointments (customer_id);
 create index appointments_phone_recent_idx on public.appointments (contact_phone, created_at);
 
@@ -148,9 +142,9 @@ create trigger settings_touch before update on public.business_settings
 -- ── Starting values (edit to match the business) ────────────────────────────
 
 insert into public.business_settings (id) values (true);
--- Monday to Saturday, 8 AM to 8 PM; Sunday closed
-insert into public.business_hours (weekday, opens, closes)
-select d, '08:00', '20:00' from generate_series(1, 6) d;
+-- Monday to Saturday, starts from 9 AM to 4 PM (calls 9 to 6, but no 6 PM starts); Sunday closed
+insert into public.business_hours (weekday, first_start, last_start)
+select d, '09:00', '16:00' from generate_series(1, 6) d;
 
 -- ── Staff check ─────────────────────────────────────────────────────────────
 
@@ -173,15 +167,15 @@ language sql stable security definer set search_path = public, pg_temp as $$
   with s as (select * from public.business_settings where id),
   cand as (
     select d::date as day,
-           ((d::date + h.opens + make_interval(mins => m)) at time zone s.timezone) as starts_at,
-           (h.opens + make_interval(mins => m))::time as local_time,
+           ((d::date + h.first_start + make_interval(mins => m)) at time zone s.timezone) as starts_at,
+           (h.first_start + make_interval(mins => m))::time as local_time,
            s.timezone
     from s
     cross join generate_series(p_from::timestamp, p_to::timestamp, interval '1 day') d
     join public.business_hours h on h.weekday = extract(dow from d)::int
     cross join lateral generate_series(
       0,
-      (extract(epoch from (h.closes - h.opens)) / 60)::int - p_duration,
+      (extract(epoch from (h.last_start - h.first_start)) / 60)::int,
       s.slot_interval_minutes
     ) m
     where not exists (select 1 from public.blackout_dates b where b.day = d::date)
@@ -225,7 +219,7 @@ $$;
 
 -- Called by the form. Dates are business-local (YYYY-MM-DD); times come back in UTC ISO.
 -- { timezone, slotMinutes, durationMinutes, days: [{ date, status: open|full|closed,
---   slots: [{ start, end }], windows: { morning, afternoon, evening } }] }
+--   slots: [{ start, end }] }] }
 create or replace function public.get_availability(
   p_from date,
   p_to date,
@@ -263,10 +257,7 @@ begin
       count(c.starts_at) as candidates,
       count(c.starts_at) filter (where c.peak < s.crews) as free,
       coalesce(jsonb_agg(jsonb_build_object('start', public.iso_utc(c.starts_at), 'end', public.iso_utc(c.ends_at))
-               order by c.starts_at) filter (where c.peak < s.crews), '[]'::jsonb) as slots,
-      count(*) filter (where c.peak < s.crews and c.local_time < s.morning_ends) as morning,
-      count(*) filter (where c.peak < s.crews and c.local_time >= s.morning_ends and c.local_time < s.evening_starts) as afternoon,
-      count(*) filter (where c.peak < s.crews and c.local_time >= s.evening_starts) as evening
+               order by c.starts_at) filter (where c.peak < s.crews), '[]'::jsonb) as slots
     from generate_series(v_from::timestamp, v_to::timestamp, interval '1 day') d
     left join c on c.day = d::date
     group by d
@@ -274,8 +265,7 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
       'date', to_char(day, 'YYYY-MM-DD'),
       'status', case when candidates = 0 then 'closed' when free = 0 then 'full' else 'open' end,
-      'slots', slots,
-      'windows', jsonb_build_object('morning', morning, 'afternoon', afternoon, 'evening', evening)
+      'slots', slots
     ) order by day), '[]'::jsonb)
   into v_days
   from per_day;
@@ -291,7 +281,7 @@ end $$;
 -- ── Booking ─────────────────────────────────────────────────────────────────
 
 -- Called by the form with the JSON it builds (see booking/README.md). Returns
---   { ok: true, id, status: scheduled|requested, startsAt, photoToken }
+--   { ok: true, id, status: scheduled, startsAt, photoToken }
 --   { ok: false, error: slot_taken|rate_limited }
 -- and raises (HTTP 400) on invalid input.
 create or replace function public.create_booking(p_booking jsonb)
@@ -315,10 +305,8 @@ declare
   v_email text := lower(btrim(b #>> '{contact,email}'));
   v_address text := btrim(b #>> '{contact,address}');
   v_preferred text := b #>> '{contact,preferred}';
-  v_mode text := b #>> '{schedule,mode}';
   v_start timestamptz;
   v_date date;
-  v_window text := b #>> '{schedule,window}';
   v_duration int;
   v_price int;
   v_quoted int;
@@ -392,9 +380,6 @@ begin
   if v_preferred is null or v_preferred not in ('text', 'call', 'email') then
     raise exception 'invalid_booking: preferred contact' using errcode = '22023';
   end if;
-  if v_mode is null or v_mode not in ('slot', 'request') then
-    raise exception 'invalid_booking: schedule' using errcode = '22023';
-  end if;
 
   -- Price and length come from settings; the price the customer saw is kept alongside.
   v_duration := public.job_minutes(v_tier, v_service = 'headfog');
@@ -419,39 +404,25 @@ begin
   -- One booking at a time decides who gets a slot (no double booking).
   perform pg_advisory_xact_lock(hashtext('regen_light.booking'));
 
-  if v_mode = 'slot' then
-    begin
-      v_start := (b #>> '{schedule,slotStart}')::timestamptz;
-    exception when others then
-      raise exception 'invalid_booking: slotStart' using errcode = '22023';
-    end;
-    if v_start is null then
-      raise exception 'invalid_booking: slotStart' using errcode = '22023';
-    end if;
-    v_date := (v_start at time zone s.timezone)::date;
-    select exists (
-      select 1 from public.slot_candidates(v_date, v_date, v_duration) c
-      where c.starts_at = v_start
-        and c.peak < s.crews
-        and (v_staff or c.starts_at >= now() + make_interval(mins => s.min_notice_minutes))
-        and (v_staff or v_date <= v_today + s.horizon_days)
-    ) into v_free;
-    if not v_free then
-      return jsonb_build_object('ok', false, 'error', 'slot_taken');
-    end if;
-  else
-    begin
-      v_date := (b #>> '{schedule,date}')::date;
-    exception when others then
-      raise exception 'invalid_booking: date' using errcode = '22023';
-    end;
-    if v_date is null or v_window is null or v_window not in ('morning', 'afternoon', 'evening', 'any') then
-      raise exception 'invalid_booking: date' using errcode = '22023';
-    end if;
-    if not v_staff and (v_date < v_today or v_date > v_today + s.horizon_days
-        or not exists (select 1 from public.slot_candidates(v_date, v_date, v_duration))) then
-      raise exception 'invalid_booking: date' using errcode = '22023';
-    end if;
+  begin
+    v_start := (b #>> '{schedule,slotStart}')::timestamptz;
+  exception when others then
+    raise exception 'invalid_booking: slotStart' using errcode = '22023';
+  end;
+  if v_start is null then
+    raise exception 'invalid_booking: slotStart' using errcode = '22023';
+  end if;
+  v_date := (v_start at time zone s.timezone)::date;
+  -- Must be one of the day's start times, with a crew free for the whole job.
+  select exists (
+    select 1 from public.slot_candidates(v_date, v_date, v_duration) c
+    where c.starts_at = v_start
+      and c.peak < s.crews
+      and (v_staff or c.starts_at >= now() + make_interval(mins => s.min_notice_minutes))
+      and (v_staff or v_date <= v_today + s.horizon_days)
+  ) into v_free;
+  if not v_free then
+    return jsonb_build_object('ok', false, 'error', 'slot_taken');
   end if;
 
   -- Customer: matched by phone. The website never overwrites a saved customer's details
@@ -477,15 +448,13 @@ begin
 
   insert into public.appointments (
     request_id, source, status, customer_id, vehicle_id, service, lens_condition,
-    price_cents, quoted_price_cents, duration_minutes, starts_at, requested_date, requested_window,
+    price_cents, quoted_price_cents, duration_minutes, starts_at,
     contact_name, contact_phone, contact_email, service_address, preferred_contact, created_by
   ) values (
-    v_request_id, v_source, case when v_mode = 'slot' then 'scheduled' else 'requested' end,
+    v_request_id, v_source, 'scheduled',
     v_customer, v_vehicle, v_service, v_condition,
     v_price, v_quoted, v_duration,
-    case when v_mode = 'slot' then v_start end,
-    case when v_mode = 'request' then v_date end,
-    case when v_mode = 'request' then v_window end,
+    v_start,
     v_name, v_phone, v_email, v_address, v_preferred,
     case when v_staff then auth.uid() end
   )
