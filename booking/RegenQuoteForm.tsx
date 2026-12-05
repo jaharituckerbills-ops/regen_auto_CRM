@@ -598,10 +598,6 @@ const ICON = {
     pin: "M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12zM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
     upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
     calendar: "M4 6h16v14H4zM4 10h16M8 3v5M16 3v5",
-    clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",
-    chat: "M4 5h16v11H9l-5 4z",
-    phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z",
-    mail: "M3 6h18v12H3zM3 6l9 7 9-7",
     left: "M15 6l-6 6 6 6",
     right: "M9 6l6 6-6 6",
 }
@@ -766,8 +762,6 @@ export default function RegenQuoteForm(props: any) {
         return () => ro.disconnect()
     }, [])
     const compact = width > 0 && width < r.breakpoint
-    // Very narrow (small phones): the contact icons give their room to the words
-    const tinyChips = width > 0 && width < 280
     const z0 = { ...DEFAULT_SIZES, ...(sizes || {}) }
     const z = compact
         ? {
@@ -1275,33 +1269,52 @@ export default function RegenQuoteForm(props: any) {
     }, [step])
     const [result, setResult] = React.useState<BookingResult | null>(null)
     const requestIdRef = React.useRef("")
-    // A new step (or the done screen) starts at the top of the form: if the visitor had scrolled
-    // past it (long steps on phones), bring the top back into view.
+    // A new step (or the done screen) starts at the top of the form. If its top is above the
+    // screen, or under a fixed site header, scroll back up to it. Checked again once the phone
+    // keyboard has closed, because closing it can cut a smooth scroll short.
     const stepScrollReady = React.useRef(false)
+    const scrollToFormTop = (smooth: boolean) => {
+        const el = rootRef.current
+        if (!el || typeof window === "undefined") return
+        let box: HTMLElement | null = el.parentElement
+        while (box && box !== document.body && box !== document.documentElement) {
+            const oy = getComputedStyle(box).overflowY
+            if (/(auto|scroll|overlay)/.test(oy) && box.scrollHeight > box.clientHeight + 1)
+                break
+            box = box.parentElement
+        }
+        const inBox = !!box && box !== document.body && box !== document.documentElement
+        const top = el.getBoundingClientRect().top
+        if (inBox) {
+            const b0 = box!.getBoundingClientRect().top
+            const pad = parseFloat(getComputedStyle(box!).paddingTop) || 0
+            const delta = top - (b0 + pad)
+            if (delta < -1)
+                box!.scrollTo({
+                    top: Math.max(0, box!.scrollTop + delta),
+                    behavior: smooth ? "smooth" : "auto",
+                })
+            return
+        }
+        const offset = Math.max(0, Number(b.scrollOffset) || 0)
+        if (top < offset - 1)
+            window.scrollTo({
+                top: Math.max(0, window.scrollY + top - offset),
+                behavior: smooth ? "smooth" : "auto",
+            })
+    }
     React.useEffect(() => {
         if (!stepScrollReady.current) {
             stepScrollReady.current = true
             return
         }
-        const el = rootRef.current
-        if (!el || onCanvas || typeof window === "undefined") return
-        let parent: HTMLElement | null = el.parentElement
-        while (parent && parent !== document.body) {
-            const oy = getComputedStyle(parent).overflowY
-            if (/(auto|scroll)/.test(oy) && parent.scrollHeight > parent.clientHeight)
-                break
-            parent = parent.parentElement
+        if (onCanvas || typeof window === "undefined") return
+        const raf = window.requestAnimationFrame(() => scrollToFormTop(true))
+        const again = window.setTimeout(() => scrollToFormTop(true), 450)
+        return () => {
+            window.cancelAnimationFrame(raf)
+            window.clearTimeout(again)
         }
-        const inBox = parent && parent !== document.body
-        const top = el.getBoundingClientRect().top
-        const limit = inBox ? parent!.getBoundingClientRect().top : 0
-        if (top >= limit - 1) return
-        if (inBox) parent!.scrollTop += top - limit
-        else
-            window.scrollTo({
-                top: window.scrollY + top - 96, // clears a typical fixed site header
-                behavior: "smooth",
-            })
     }, [s.step, done])
     function finishSend(res: BookingResult) {
         setResult(res)
@@ -2055,9 +2068,9 @@ export default function RegenQuoteForm(props: any) {
         ...extra,
     })
     const contactMethods = [
-        { id: "text", label: L.contactText, icon: ICON.chat },
-        { id: "call", label: L.contactCall, icon: ICON.phone },
-        { id: "email", label: L.contactEmail, icon: ICON.mail },
+        { id: "text", label: L.contactText },
+        { id: "call", label: L.contactCall },
+        { id: "email", label: L.contactEmail },
     ]
     const contactBad = s.tried5 && !v.contactMethod
     const doneBooked = result
@@ -2967,7 +2980,7 @@ export default function RegenQuoteForm(props: any) {
                                                     boxSizing: "border-box",
                                                     borderRadius: z.radius,
                                                     border: `${z.inputBorderWidth}px solid ${sel ? c.optionSelectedBorder : contactBad ? c.error : c.inputBorder}`,
-                                                    // Picked: solid accent with dark text and icon
+                                                    // Picked: solid accent with dark text
                                                     background: sel
                                                         ? c.accent
                                                         : c.inputBg,
@@ -2982,45 +2995,14 @@ export default function RegenQuoteForm(props: any) {
                                                     whiteSpace: "nowrap",
                                                 }}
                                             >
-                                                {/* The word is centered in the button; the icon hangs to its
-                                                    left (absolutely placed) so it never shifts the centering. */}
                                                 <span
                                                     style={{
-                                                        position: "relative",
-                                                        display: "inline-flex",
                                                         minWidth: 0,
-                                                        maxWidth: "100%",
+                                                        overflow: "hidden",
+                                                        textOverflow: "ellipsis",
                                                     }}
                                                 >
-                                                    {tinyChips ? null : (
-                                                        <span
-                                                            aria-hidden="true"
-                                                            style={{
-                                                                position: "absolute",
-                                                                right: "100%",
-                                                                marginRight: compact ? 6 : 8,
-                                                                top: "50%",
-                                                                transform: "translateY(-50%)",
-                                                                display: "flex",
-                                                                pointerEvents: "none",
-                                                            }}
-                                                        >
-                                                            <Icon
-                                                                d={sel ? ICON.check : m.icon}
-                                                                size={compact ? 15 : 17}
-                                                                color={sel ? c.onAccent : c.accent}
-                                                                width={sel ? 2.6 : 1.9}
-                                                            />
-                                                        </span>
-                                                    )}
-                                                    <span
-                                                        style={{
-                                                            overflow: "hidden",
-                                                            textOverflow: "ellipsis",
-                                                        }}
-                                                    >
-                                                        {m.label}
-                                                    </span>
+                                                    {m.label}
                                                 </span>
                                             </button>
                                         )
@@ -4068,6 +4050,7 @@ const DEFAULT_BEHAVIOR = {
     labelColon: true,
     showAsterisk: true,
     rememberProgress: true,
+    scrollOffset: 96,
     biasLat: 37.7799,
     biasLng: -121.978,
 }
@@ -5162,6 +5145,18 @@ addPropertyControls(RegenQuoteForm, {
                 defaultValue: true,
                 description:
                     "Keeps answers while visitors move around the site. A refresh clears them.",
+            },
+            scrollOffset: {
+                type: ControlType.Number,
+                title: "Scroll Gap",
+                defaultValue: DEFAULT_BEHAVIOR.scrollOffset,
+                min: 0,
+                max: 300,
+                step: 4,
+                unit: "px",
+                displayStepper: true,
+                description:
+                    "Each Continue scrolls back to the top of the form, leaving this much room above it (the height of a fixed site header).",
             },
             biasLat: {
                 type: ControlType.Number,
