@@ -766,8 +766,8 @@ export default function RegenQuoteForm(props: any) {
         return () => ro.disconnect()
     }, [])
     const compact = width > 0 && width < r.breakpoint
-    // Very narrow (small phones): small decorative icons give their room to the words
-    const tiny = width > 0 && width < 360
+    // Very narrow (small phones): the contact icons give their room to the words
+    const tinyChips = width > 0 && width < 280
     const z0 = { ...DEFAULT_SIZES, ...(sizes || {}) }
     const z = compact
         ? {
@@ -2967,36 +2967,60 @@ export default function RegenQuoteForm(props: any) {
                                                     boxSizing: "border-box",
                                                     borderRadius: z.radius,
                                                     border: `${z.inputBorderWidth}px solid ${sel ? c.optionSelectedBorder : contactBad ? c.error : c.inputBorder}`,
+                                                    // Picked: solid accent with dark text and icon
                                                     background: sel
-                                                        ? c.selectedBg
+                                                        ? c.accent
                                                         : c.inputBg,
                                                     boxShadow: sel
                                                         ? `0 0 18px ${c.glow}`
                                                         : "none",
-                                                    color: c.text,
+                                                    color: sel ? c.onAccent : c.text,
                                                     cursor: "pointer",
                                                     display: "flex",
                                                     alignItems: "center",
                                                     justifyContent: "center",
-                                                    gap: compact ? 6 : 8,
                                                     whiteSpace: "nowrap",
                                                 }}
                                             >
-                                                {tiny ? null : (
-                                                <Icon
-                                                    d={sel ? ICON.check : m.icon}
-                                                    size={compact ? 15 : 17}
-                                                    color={c.accent}
-                                                    width={sel ? 2.6 : 1.9}
-                                                />
-                                                )}
+                                                {/* The word is centered in the button; the icon hangs to its
+                                                    left (absolutely placed) so it never shifts the centering. */}
                                                 <span
                                                     style={{
-                                                        overflow: "hidden",
-                                                        textOverflow: "ellipsis",
+                                                        position: "relative",
+                                                        display: "inline-flex",
+                                                        minWidth: 0,
+                                                        maxWidth: "100%",
                                                     }}
                                                 >
-                                                    {m.label}
+                                                    {tinyChips ? null : (
+                                                        <span
+                                                            aria-hidden="true"
+                                                            style={{
+                                                                position: "absolute",
+                                                                right: "100%",
+                                                                marginRight: compact ? 6 : 8,
+                                                                top: "50%",
+                                                                transform: "translateY(-50%)",
+                                                                display: "flex",
+                                                                pointerEvents: "none",
+                                                            }}
+                                                        >
+                                                            <Icon
+                                                                d={sel ? ICON.check : m.icon}
+                                                                size={compact ? 15 : 17}
+                                                                color={sel ? c.onAccent : c.accent}
+                                                                width={sel ? 2.6 : 1.9}
+                                                            />
+                                                        </span>
+                                                    )}
+                                                    <span
+                                                        style={{
+                                                            overflow: "hidden",
+                                                            textOverflow: "ellipsis",
+                                                        }}
+                                                    >
+                                                        {m.label}
+                                                    </span>
                                                 </span>
                                             </button>
                                         )
@@ -3880,7 +3904,7 @@ const DEFAULT_SCHEDULE_TEXT = {
     afternoon: "Afternoon",
     atWord: "at",
     pickedTimeCaption: "Your appointment",
-    selectTimeLabel: "Pick a day and time",
+    selectTimeLabel: "Pick a time",
     bookLabel: "Book appointment",
     noSlots: "No open times this day. Please pick another day.",
     loading: "Loading open times…",

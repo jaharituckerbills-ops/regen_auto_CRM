@@ -102,7 +102,7 @@ const THEME = {
     sizes: {
         padding: 28,
         cardBorderWidth: 1,
-        sectionGap: 30,
+        sectionGap: 34,
         headerGap: 10,
         fieldGap: 16,
         footerPaddingTop: 16,
@@ -158,9 +158,9 @@ const THEME = {
     suggestionHintFont: body(14, 400, { lineHeight: "1.3em" }),
     vehicleNameFont: body(16, 700, { lineHeight: "1.2em" }),
     vehicleCaptionFont: label(16, { lineHeight: "1.2em" }),
-    dayFont: body(22, 700, { lineHeight: "1em" }),
-    slotFont: body(17, 400, { lineHeight: "1em" }),
-    scheduleLabelFont: label(18, { lineHeight: "1.2em" }),
+    dayFont: display(22, { lineHeight: "1.15em" }),
+    slotFont: display(18, { lineHeight: "1em" }),
+    scheduleLabelFont: body(12, 400, { lineHeight: "1.2em" }),
     textCase: {
         fieldLabels: "none",
         button: "capitalize",
