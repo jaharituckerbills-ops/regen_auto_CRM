@@ -20,7 +20,7 @@ import { addPropertyControls, ControlType, RenderTarget } from "framer"
  * and the schedule step has its own "Schedule Text" group.
  *
  * v3: the wording matches the website — your price is set by the vehicle you drive
- * ($149 cars & small SUVs, $269 trucks, luxury & performance, +$30 fog lights), never by
+ * ($149 cars & SUVs, $269 trucks, luxury & performance, +$30 fog lights), never by
  * lens condition. Older wording that said otherwise ("Condition sets … final price",
  * "Quotes are firm and based on … lens condition", "firm quote", "Starting/Estimated total",
  * "Compact to mid-size") is swapped for the new wording even where it was typed into the
@@ -122,7 +122,7 @@ const RETIRED_TEXT: Record<string, RegExp> = {
         /firm quote|offer the next available appointment times|confirm a time on \{when\}/i,
     totalLabel: /^(starting|estimated) total$/i,
     submitLabel: /^request my quote$/i,
-    standardTierLabel: /^compact to mid-?size$/i,
+    standardTierLabel: /^(compact to mid-?size|cars (&|and) small suvs)$/i,
     premiumTierLabel: /^truck ?\/ ?luxury ?\/ ?performance$/i,
 }
 // Schedule wording from the version that also offered "Request a day"
@@ -3868,7 +3868,7 @@ const DEFAULT_TEXT = {
         "No measurements needed. Your price is set automatically from the vehicle you enter.",
     step1Error: "Enter a valid year, make and model to continue.",
     step4Error: "Complete the highlighted fields.",
-    standardTierLabel: "Cars & small SUVs",
+    standardTierLabel: "Cars & SUVs",
     premiumTierLabel: "Trucks, luxury & performance",
     totalLabel: "Your price",
     continueLabel: "Continue",

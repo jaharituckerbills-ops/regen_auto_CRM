@@ -43,7 +43,7 @@ export const sampleToday = {
       addOns: [],
       address: { line1: '9 Bollinger Canyon Rd', city: 'San Ramon', region: 'CA', postalCode: '94582' },
       priceCents: 14900,
-      serviceLabel: 'Cars & Small SUVs',
+      serviceLabel: 'Cars & SUVs',
       durationHours: 2,
       intensity: 3,
     },
