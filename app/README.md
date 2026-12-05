@@ -4,7 +4,9 @@ The **Today** tab of the staff CRM, built from the Figma file "Sovereign Detail"
 frame `iPhone 13 & 14 - 2` (node `3113:103`).
 
 Plain HTML, CSS and JavaScript modules: no build step and no dependencies, so it does not
-commit us to a stack yet (see `BRIEF.md`, "Target stack — NOT DECIDED").
+commit us to a stack yet (see `BRIEF.md`, "Target stack — NOT DECIDED"). The one exception is
+the booking form behind the "+" button, which is the website's React form, prebuilt into
+`vendor/booking-form.js` (see `../booking/README.md`).
 
 ## Run it
 
@@ -20,7 +22,9 @@ Then open http://localhost:8000.
 
 | Path | What |
 |---|---|
-| `index.html` | App shell and bottom tab bar |
+| `index.html` | App shell, bottom tab bar, "+" button and booking sheet |
+| `config.js` | Backend URL and public key (empty = sample mode) |
+| `vendor/booking-form.js` | The website's booking form, built from `../booking/` (don't edit) |
 | `styles/tokens.css` | Design tokens (`--pl-*` custom properties, per spec 11) |
 | `styles/fonts.css` | Self-hosted Anton, Barlow Condensed, Clash Display |
 | `styles/app.css` | Components and layout |
@@ -52,6 +56,11 @@ Then open http://localhost:8000.
   to-do cards link to their tabs.
 - The bottom tab bar switches tabs. Jobs, Clients, Money and Settings are placeholders
   until they are designed.
+- "+" (fixed just above the nav, on the right edge of the content column) opens
+  **New appointment**: the website's 5-step booking form in a sheet, styled with the CRM's
+  colors and fonts, for booking customers who call or text. It loads on first tap. Closing
+  it keeps a half-filled form; after a booking, the next "+" starts fresh and a toast
+  confirms the time. With `config.js` empty it runs on sample times and saves nothing.
 - Call Out Sick asks for confirmation in an in-page dialog; it, notifications and profile are
   demo stubs (no backend yet).
 

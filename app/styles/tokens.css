@@ -103,6 +103,12 @@
   --pl-nav-item-min: 72px;
   --pl-tabbar-height: calc(2 * var(--pl-nav-pad-block) + var(--pl-nav-icon-box) + var(--pl-nav-gap) + 1.1 * var(--pl-nav-label));
 
+  /* "+" add-appointment button: fixed just above the nav, on the content column's right edge */
+  --pl-size-fab: 56px;
+  --pl-fab-gap: 12px;
+  /* room the page keeps clear at the bottom for the nav + the "+" button */
+  --pl-bottom-clearance: calc(var(--pl-tabbar-height) + var(--pl-size-fab) + 2 * var(--pl-fab-gap));
+
   /* Layout: backgrounds run edge to edge; content stays in a centered 700px column. */
   --pl-content-max: 700px;
   /* Inline padding that keeps content inside the column while the element itself is full width. */

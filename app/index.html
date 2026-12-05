@@ -7,6 +7,7 @@
   <title>Today · Regen Light</title>
   <link rel="preload" href="assets/fonts/anton-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/clash-display-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="config.js">
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/fonts.css">
   <link rel="stylesheet" href="styles/app.css">
@@ -40,6 +41,28 @@
         </a>
       </div>
     </nav>
+
+    <div class="fab-rail">
+      <button class="fab" type="button" id="add-appointment" aria-label="Add appointment" aria-haspopup="dialog" aria-controls="booking-sheet">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
+          <path d="M12 4v16M4 12h16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"/>
+        </svg>
+      </button>
+    </div>
+
+    <dialog id="booking-sheet" class="sheet" aria-labelledby="booking-sheet-title">
+      <div class="sheet__bar">
+        <h2 class="sheet__title" id="booking-sheet-title">New appointment</h2>
+        <button class="sheet__close" type="button" data-sheet-close aria-label="Close">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"/>
+          </svg>
+        </button>
+      </div>
+      <div class="sheet__body" id="booking-root">
+        <p class="sheet__status">Loading the booking form…</p>
+      </div>
+    </dialog>
 
     <dialog id="sick-dialog" class="dialog" aria-labelledby="sick-dialog-title">
       <form method="dialog">

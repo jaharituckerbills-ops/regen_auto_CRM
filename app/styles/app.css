@@ -13,7 +13,12 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scroll-padding-bottom: var(--pl-tabbar-height);
+  scroll-padding-bottom: var(--pl-bottom-clearance);
+}
+
+/* No page scrolling behind an open sheet or dialog */
+html:has(dialog[open]) {
+  overflow: hidden;
 }
 
 body {
@@ -112,7 +117,7 @@ img {
 .view {
   display: flex;
   flex-direction: column;
-  padding-bottom: calc(var(--pl-tabbar-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--pl-bottom-clearance) + env(safe-area-inset-bottom, 0px));
 }
 
 .view:focus {
@@ -866,7 +871,7 @@ img {
   position: fixed;
   z-index: 20;
   left: 50%;
-  bottom: calc(var(--pl-tabbar-height) + var(--pl-space-16) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--pl-bottom-clearance) + env(safe-area-inset-bottom, 0px));
   width: min(calc(100% - 2 * var(--pl-gutter)), var(--pl-content-max));
   transform: translateX(-50%);
   padding: var(--pl-space-12) var(--pl-space-16);
@@ -878,6 +883,136 @@ img {
 
 .toast[hidden] {
   display: none;
+}
+
+/* ---------- "+" add appointment ---------- */
+
+/* Full-width rail so the button lines up with the 700px content column's right edge */
+.fab-rail {
+  position: fixed;
+  z-index: 11;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--pl-tabbar-height) + var(--pl-fab-gap) + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: var(--pl-inline);
+  pointer-events: none;
+}
+
+.fab {
+  display: grid;
+  place-items: center;
+  width: var(--pl-size-fab);
+  height: var(--pl-size-fab);
+  background: var(--pl-color-accent);
+  color: var(--pl-color-text-on-accent);
+  box-shadow: 0 10px 28px rgba(1, 9, 2, 0.6), 0 0 0 1px rgba(1, 9, 2, 0.5);
+  pointer-events: auto;
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.fab svg {
+  width: 26px;
+  height: 26px;
+}
+
+.fab:hover {
+  box-shadow: 0 12px 32px rgba(1, 9, 2, 0.7), 0 0 22px rgba(208, 254, 56, 0.28);
+}
+
+.fab:active {
+  transform: translateY(1px);
+}
+
+.fab:focus-visible {
+  outline: 2px solid var(--pl-color-focus-ring);
+  outline-offset: 3px;
+}
+
+/* ---------- booking sheet (the website form, inside the CRM) ---------- */
+
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--pl-color-bg-surface);
+  color: var(--pl-color-text-primary);
+}
+
+.sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.sheet::backdrop {
+  background: rgba(1, 9, 2, 0.78);
+}
+
+@media (min-width: 740px) {
+  .sheet {
+    width: min(calc(100% - 2 * var(--pl-gutter)), var(--pl-content-max));
+    height: auto;
+    max-height: min(calc(100% - 2 * var(--pl-space-24)), 1100px);
+    margin: auto;
+    border: 1px solid var(--pl-color-border-accent-subtle);
+  }
+}
+
+.sheet__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pl-space-12);
+  padding: calc(var(--pl-space-12) + env(safe-area-inset-top, 0px)) var(--pl-space-16) var(--pl-space-12) 24px;
+  border-bottom: 1px solid var(--pl-color-border-neutral);
+}
+
+.sheet__title {
+  font-family: var(--pl-font-display);
+  font-weight: 400;
+  font-size: var(--pl-font-display-m);
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.sheet__close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--pl-color-border-neutral);
+  color: var(--pl-color-text-primary);
+}
+
+.sheet__close:hover {
+  border-color: var(--pl-color-border-accent);
+}
+
+.sheet__close:focus-visible {
+  outline: 2px solid var(--pl-color-focus-ring);
+  outline-offset: 2px;
+}
+
+.sheet__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.sheet__status {
+  padding: var(--pl-space-24);
+  font-size: var(--pl-font-body-l);
+  line-height: 1.4;
+  color: var(--pl-color-text-secondary);
 }
 
 /* ---------- confirm dialog ---------- */

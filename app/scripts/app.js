@@ -1,4 +1,5 @@
 import { sampleToday } from './data/sample-today.js';
+import { config } from '../config.js';
 
 /* ---------- helpers ---------- */
 
@@ -350,6 +351,61 @@ sickDialog.addEventListener('close', () => {
   if (sickDialog.returnValue === 'confirm') {
     // TODO: wire to the timesheets/availability API (docs/brain/09) once the backend exists.
     showToast('Demo only: call-out isn’t connected to scheduling yet.');
+  }
+});
+
+/* ---------- "+" add appointment: the website's booking form, inside the CRM ---------- */
+
+const bookingSheet = document.getElementById('booking-sheet');
+const bookingRoot = document.getElementById('booking-root');
+let bookingForm = null;
+let bookingLoad = null;
+let lastBooking = null;
+
+function loadBookingForm() {
+  // Loaded on first use only (React + the form are ~95 KB gzipped).
+  bookingLoad ??= import('../vendor/booking-form.js')
+    .then(({ mountBookingForm }) => {
+      bookingRoot.textContent = '';
+      bookingForm = mountBookingForm(bookingRoot, {
+        crmUrl: config.crmUrl,
+        crmKey: config.crmKey,
+        crmMode: config.crmMode,
+        timezone: config.timezone,
+        googleApiKey: config.googleApiKey,
+        submitUrl: config.submitUrl,
+        onBooked: (result) => {
+          lastBooking = result;
+        },
+      });
+    })
+    .catch(() => {
+      bookingLoad = null;
+      bookingRoot.innerHTML =
+        '<p class="sheet__status">Couldn’t load the booking form. Check your connection and try again.</p>';
+    });
+  return bookingLoad;
+}
+
+document.getElementById('add-appointment').addEventListener('click', () => {
+  bookingSheet.showModal();
+  loadBookingForm();
+});
+
+bookingSheet.addEventListener('click', (event) => {
+  if (event.target.closest('[data-sheet-close]')) bookingSheet.close();
+});
+
+bookingSheet.addEventListener('close', () => {
+  // After a booking, the next "+" starts a fresh form; otherwise a half-filled one is kept.
+  if (!lastBooking) return;
+  const { demo, status, when } = lastBooking;
+  lastBooking = null;
+  bookingForm?.reset();
+  if (demo) {
+    showToast('Demo only: add the CRM URL and key in app/config.js to save bookings.');
+  } else {
+    showToast(`${status === 'scheduled' ? 'Booked' : 'Request saved'}${when ? `: ${when}` : ''}.`);
   }
 });
 
