@@ -60,7 +60,8 @@ Then open http://localhost:8000.
   **New appointment**: the website's 5-step booking form in a sheet, styled to match the
   website form exactly (same fonts, sizes, borders and buttons), for booking customers who
   call or text. It loads on first tap. Closing it keeps a half-filled form; after a booking,
-  the next "+" starts fresh and a toast confirms the time. With `config.js` empty it offers
+  the next "+" starts fresh and a toast confirms the time. **Clear form** (under the main
+  button, CRM only) empties it on a second tap. With `config.js` empty it offers
   the default start times (9 AM to 4 PM, Monday to Saturday) and saves nothing.
 - Call Out Sick asks for confirmation in an in-page dialog; it, notifications and profile are
   demo stubs (no backend yet).

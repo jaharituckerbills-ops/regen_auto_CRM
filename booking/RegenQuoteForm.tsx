@@ -738,6 +738,8 @@ export default function RegenQuoteForm(props: any) {
         scheduleLabelFont,
         source,
         authToken,
+        clearLabel,
+        clearConfirmLabel,
     } = props
     const conn = React.useMemo(
         () => resolveConnection({ ...DEFAULT_CRM, ...(crm || {}) }),
@@ -1477,6 +1479,35 @@ export default function RegenQuoteForm(props: any) {
         fileRef.current = null
         setDone(false)
         setSendError("")
+        const fileInput = formRef.current?.querySelector(
+            'input[type="file"]'
+        ) as HTMLInputElement | null
+        if (fileInput) fileInput.value = ""
+    }
+
+    // Optional "Clear form" under the main button (the CRM sets clearLabel; the website doesn't).
+    // Two taps: the first asks, the second clears, so a stray tap can't wipe a half-filled form.
+    const [clearArmed, setClearArmed] = React.useState(false)
+    React.useEffect(() => {
+        if (!clearArmed) return
+        const t = setTimeout(() => setClearArmed(false), 4000)
+        return () => clearTimeout(t)
+    }, [clearArmed])
+    const pristine =
+        !fileName &&
+        Object.keys(BLANK).every(
+            (k) => JSON.stringify(s[k]) === JSON.stringify((BLANK as any)[k])
+        )
+    function clearForm() {
+        if (pristine) return
+        if (!clearArmed) {
+            setClearArmed(true)
+            return
+        }
+        setClearArmed(false)
+        restart()
+        if (typeof window !== "undefined")
+            window.requestAnimationFrame(() => scrollToFormTop(true))
     }
 
     // ── style helpers ──
@@ -3485,6 +3516,33 @@ export default function RegenQuoteForm(props: any) {
                                     <span style={{ display: "block" }}>
                                         {bb.label}
                                     </span>
+                                </button>
+                            ) : null}
+                            {clearLabel ? (
+                                <button
+                                    type="button"
+                                    onClick={clearForm}
+                                    aria-disabled={pristine}
+                                    style={{
+                                        ...fOptHint,
+                                        textTransform: "none",
+                                        height: 40,
+                                        width: "100%",
+                                        margin: 0,
+                                        padding: "0 16px",
+                                        boxSizing: "border-box",
+                                        background: "none",
+                                        border: 0,
+                                        color: clearArmed ? c.accent : c.muted,
+                                        opacity: pristine ? 0.45 : 1,
+                                        cursor: pristine ? "default" : "pointer",
+                                        textDecoration: clearArmed ? "none" : "underline",
+                                        textUnderlineOffset: 4,
+                                    }}
+                                >
+                                    {clearArmed
+                                        ? clearConfirmLabel || "Tap again to clear everything"
+                                        : clearLabel}
                                 </button>
                             ) : null}
                         </div>

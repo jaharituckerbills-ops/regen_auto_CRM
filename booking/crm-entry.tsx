@@ -207,6 +207,8 @@ export function mountBookingForm(el: HTMLElement, opts: MountOptions = {}) {
                 googleApiKey={opts.googleApiKey || ""}
                 submitUrl={opts.submitUrl || ""}
                 source="crm"
+                clearLabel="Clear form"
+                clearConfirmLabel="Tap again to clear everything"
                 onSubmit={(r: BookingResult) => opts.onBooked && opts.onBooked(r)}
                 style={{ maxWidth: "100%" }}
             />
